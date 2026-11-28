@@ -583,13 +583,25 @@ fastify.post("/api/manual-add", async (request, reply) => {
   } catch (err) { return reply.code(500).send({ error: err.message }); }
 });
 
-fastify.post("/api/update-part", async (request, reply) => {
+fastify.post("/api/update-part", async (req, reply) => {
   try {
-    const { partNumber, product, model, description } = request.body;
-    const query = `UPDATE parts SET product = COALESCE($1, product), model = $2, description = $3 WHERE part_number = $4`;
-    await pool.query(query, [product || null, model, description, partNumber]);
+    const { partNumber, model, category, description } = req.body;
+    try {
+      await pool.query(
+        `UPDATE parts SET model = $1, category = $2, description = $3 WHERE part_number = $4`,
+        [model, category, description, partNumber]
+      );
+    } catch (e) {
+      await pool.query(
+        `UPDATE parts SET model = $1, product = $2, description = $3 WHERE part_number = $4`,
+        [model, category, description, partNumber]
+      );
+    }
     return { success: true };
-  } catch (err) { return reply.code(500).send({ error: err.message }); }
+  } catch (err) {
+    console.error("Update part error:", err.message);
+    return reply.code(500).send({ error: err.message });
+  }
 });
 
 // Start the server (Compatible with both local StackBlitz and Vercel Serverless)
@@ -599,6 +611,44 @@ if (process.env.VERCEL) {
     fastify.server.emit('request', req, res);
   };
 } else {
+  fastify.post("/api/update-serial", async (req, reply) => {
+    try {
+      const { oldSn, newSn } = req.body || {};
+      if (!oldSn || !newSn || oldSn.trim() === newSn.trim()) {
+        return reply.code(400).send({ error: "Invalid serial number" });
+      }
+  
+      const cols = await pool.query(`
+        SELECT c.table_name, c.column_name
+        FROM information_schema.columns c
+        JOIN information_schema.tables t
+          ON c.table_name = t.table_name AND c.table_schema = t.table_schema
+        WHERE c.table_schema = 'public'
+          AND t.table_type = 'BASE TABLE'
+          AND c.data_type IN ('character varying', 'text')
+      `);
+  
+      let totalUpdated = 0;
+      for (const { table_name, column_name } of cols.rows) {
+        try {
+          const res = await pool.query(
+            `UPDATE "${table_name}"
+             SET "${column_name}" = $1
+             WHERE "${column_name}" = $2`,
+            [newSn.trim(), oldSn.trim()]
+          );
+          totalUpdated += res.rowCount;
+        } catch (tableErr) {
+          console.warn(`Skipped ${table_name}.${column_name}:`, tableErr.message);
+        }
+      }
+  
+      return { success: true, totalUpdated };
+    } catch (err) {
+      console.error("Update serial error:", err);
+      return reply.code(500).send({ error: err.message });
+    }
+  });
   fastify.listen({ port: process.env.PORT || 3000, host: '0.0.0.0' }, (err, address) => {
     if (err) {
       console.error(err);
