@@ -1604,7 +1604,7 @@ createApp({
             const poMatch = text.match(/(Gnext-SSO[^\s,]+|SSO[^\s,]+|FOC[^\s,]+)/i);
             if (poMatch) globalPo = poMatch[1];
             
-            const matches = [...text.matchAll(/([A-Z0-9]*(?:661|923|076|658)-\d{4,5})/gi)];
+            const matches = [...text.matchAll(/([A-Z0-9]*(?:661|923|076|077|658)-\d{4,5})/gi)];
             matches.forEach((match, index) => {
                 const blockText = text.substring(match.index + match[1].length, matches[index + 1] ? matches[index + 1].index : text.length);
                 const snMatch = blockText.match(/S\/N[,\s:]+([A-Z0-9]{8,15})/i);
@@ -1632,7 +1632,8 @@ createApp({
                 }
                 
                 let contPo = "";
-                const contMatch = blockText.match(/([A-Za-z0-9\-_]+-(?:IW|OW|Cons|SSO)[A-Za-z0-9\-_]*)/i);
+                const currentLineRest = blockText.split('\n')[0];
+                const contMatch = currentLineRest.match(/([A-Za-z0-9\-_]+-(?:IW|OW|Cons|SSO)[A-Za-z0-9\-_]*)/i);
                 if (contMatch) contPo = contMatch[1];
                 
                 if (localPo && contPo && localPo !== 'N/A') {
