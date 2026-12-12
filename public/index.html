@@ -1465,14 +1465,14 @@ createApp({
         async toggleExpand(item) {
             if (this.expandedRow === item.part_number) { this.expandedRow = null; return; }
             this.expandedRow = item.part_number; this.newSerialsInput = {}; 
-            const res = await fetch(`/api/serials/${encodeURIComponent(item.part_number)}`);
+            const res = await fetch(`/api/serials/${encodeURIComponent(item.part_number)}?stockOnly=true?stockOnly=true`);
             this.expandedSerials = await res.json();
         },
         async saveRowSn(partNumber, index) {
             const serialNumber = this.newSerialsInput[index]; if (!serialNumber) return;
             await fetch('/api/add-legacy-sn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ partNumber, serialNumber: serialNumber.trim() }) });
             this.newSerialsInput[index] = ''; 
-            const res = await fetch(`/api/serials/${encodeURIComponent(partNumber)}`); this.expandedSerials = await res.json(); this.fetchStock(); 
+            const res = await fetch(`/api/serials/${encodeURIComponent(partNumber)}?stockOnly=true?stockOnly=true`); this.expandedSerials = await res.json(); this.fetchStock(); 
         },
         async editSerialNumber(partNumber, oldSn) {
             const newSn = prompt("Enter the correct Serial Number:", oldSn);
@@ -1488,7 +1488,7 @@ createApp({
                 if (!res.ok || !data.success) {
                     throw new Error(data.error || "Update failed");
                 }
-                const snRes = await fetch(`/api/serials/${encodeURIComponent(partNumber)}`);
+                const snRes = await fetch(`/api/serials/${encodeURIComponent(partNumber)}?stockOnly=true?stockOnly=true`);
                 this.expandedSerials = await snRes.json();
                 this.fetchStock();
                 this.fetchDataForReports();

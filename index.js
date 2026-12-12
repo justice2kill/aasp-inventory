@@ -293,12 +293,13 @@ fastify.post("/api/mark-received", async (request, reply) => {
 fastify.get("/api/serials/:part", async (request, reply) => {
   try {
     const part = request.params.part;
+    const stockOnly = request.query.stockOnly === 'true';
     const query = `
       SELECT serial_number FROM shipment_items 
       WHERE part_number = $1 
         AND status = 'RECEIVED' 
         AND serial_number IS NOT NULL
-        AND (classification IS NULL OR classification::text NOT IN ('CUSTOMER_SPECIFIC', 'FOC'))
+        ${stockOnly ? "AND (classification IS NULL OR classification::text NOT IN ('CUSTOMER_SPECIFIC', 'FOC'))" : ""}
       EXCEPT
       SELECT serial_number FROM usage_logs 
       WHERE part_number = $1 
@@ -316,7 +317,6 @@ fastify.get("/api/identify-sn/:sn", async (request, reply) => {
       SELECT part_number FROM shipment_items 
       WHERE serial_number = $1 
         AND status = 'RECEIVED' 
-        AND (classification IS NULL OR classification::text NOT IN ('CUSTOMER_SPECIFIC', 'FOC'))
         AND serial_number NOT IN (SELECT serial_number FROM usage_logs WHERE serial_number IS NOT NULL)
       LIMIT 1
     `;
