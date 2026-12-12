@@ -219,15 +219,13 @@
                                 <td class="p-4 text-center text-sm font-bold text-gray-900 bg-gray-50/30">{{ item.remaining_stock }}</td>
                                 
                                 <!-- NEW INCOMING COLUMN TOOLTIP BLOCK -->
-                                <td class="p-4 text-center relative">
-                                    <div class="group inline-block">
+                                <td data-incoming-cell class="p-4 text-center relative">
+                                    <div class="inline-block">
                                         <span v-if="item.incoming_total > 0" class="inline-flex items-center justify-center px-3 py-1 rounded-full text-sm font-bold bg-blue-100 text-blue-700 border border-blue-200 cursor-help shadow-sm">
                                             +{{ item.incoming_total }}
                                         </span>
                                         <span v-else class="text-sm text-gray-400 font-medium">0</span>
-
-                                        <!-- Hover Tooltip Box -->
-                                        <div v-if="item.incoming_total > 0" class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 bg-slate-900 text-white text-xs rounded-xl p-3 shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 pointer-events-none">
+                                        <div v-if="item.incoming_total > 0" data-incoming-tip style="display:none">
                                             <div class="font-bold text-gray-300 border-b border-gray-700 pb-2 mb-2 uppercase tracking-wider text-[10px]">Incoming Details (Refilled)</div>
                                             <div v-for="inc in item.incoming_details" :key="inc.awb" class="flex justify-between items-center py-1">
                                                 <div>
@@ -236,8 +234,7 @@
                                                 </div>
                                                 <span class="font-bold text-base bg-white/10 px-2 py-0.5 rounded">{{ inc.qty }}</span>
                                             </div>
-                                            <!-- Arrow pointing down -->
-                                            <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900"></div>
+                                            <div data-arrow class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900"></div>
                                         </div>
                                     </div>
                                 </td>
@@ -1808,9 +1805,38 @@ createApp({
                 setTimeout(() => this.successMsg = '', 5000);
             };
             reader.readAsArrayBuffer(file);
+            
         }
     }
 }).mount('#app')
 </script>
 </body>
 </html>
+<div id="global-incoming-tip" style="display:none;position:fixed;z-index:99999;pointer-events:none;" class="w-64 bg-slate-900 text-white text-xs rounded-xl p-3 shadow-2xl text-left"></div>
+<script>
+(function(){
+  var active=null;
+  function hide(){active=null;var g=document.getElementById("global-incoming-tip");if(g)g.style.display="none";}
+  window.addEventListener("scroll",hide,true);
+  document.addEventListener("mouseover",function(e){
+    var c=e.target&&e.target.closest?e.target.closest("[data-incoming-cell]"):null,g=document.getElementById("global-incoming-tip");
+    if(!g)return;
+    if(!c){if(active)hide();return;}
+    var s=c.querySelector("[data-incoming-tip]");
+    if(!s){hide();return;}
+    active=c;
+    var b=c.querySelector("span")||c;
+    g.innerHTML=s.innerHTML;
+    g.style.display="block";
+    var r=b.getBoundingClientRect(),th=g.offsetHeight||110,tb=c.closest("table");
+    var minY=tb?tb.getBoundingClientRect().top+48:320;
+    var cx=Math.min(Math.max(r.left+r.width/2,140),window.innerWidth-140);
+    var below=(r.top-th-12)<minY&&(r.bottom+th+12)<window.innerHeight;
+    g.style.left=(cx-128)+"px";
+    g.style.top=(below?(r.bottom+8):(r.top-th-8))+"px";
+    var a=g.querySelector("[data-arrow]");
+    if(a)a.className=below?"absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-900":"absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900";
+  });
+})();
+</script>
+</body>

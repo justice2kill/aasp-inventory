@@ -92,7 +92,7 @@ fastify.get("/api/stock", async (request, reply) => {
         p.model, 
         p.description, 
         p.base_seed_qty as current_seed_qty,
-        (SELECT COUNT(*) FROM shipment_items s WHERE s.part_number = p.part_number AND s.status = 'RECEIVED' AND (s.classification IS NULL OR s.classification::text NOT IN ('LEGACY_SEED', 'FOC'))) as total_refilled_received,
+        (SELECT COUNT(*) FROM shipment_items s WHERE s.part_number = p.part_number AND s.status = 'RECEIVED' AND (s.classification IS NULL OR s.classification::text NOT IN ('LEGACY_SEED', 'FOC', 'CUSTOMER_SPECIFIC'))) as total_refilled_received,
         (SELECT COUNT(*) FROM usage_logs u WHERE u.part_number = p.part_number AND u.is_stock_deduction = TRUE) as total_used,
         (SELECT COUNT(*) FROM reservations r WHERE r.part_number = p.part_number AND r.status = 'RESERVED') as total_reserved,
         (SELECT COUNT(*) FROM shipment_items s WHERE s.part_number = p.part_number AND s.classification::text = 'FOC') as total_foc,
@@ -294,9 +294,15 @@ fastify.get("/api/serials/:part", async (request, reply) => {
   try {
     const part = request.params.part;
     const query = `
-      SELECT serial_number FROM shipment_items WHERE part_number = $1 AND status = 'RECEIVED' AND serial_number IS NOT NULL
+      SELECT serial_number FROM shipment_items 
+      WHERE part_number = $1 
+        AND status = 'RECEIVED' 
+        AND serial_number IS NOT NULL
+        AND (classification IS NULL OR classification::text NOT IN ('CUSTOMER_SPECIFIC', 'FOC'))
       EXCEPT
-      SELECT serial_number FROM usage_logs WHERE part_number = $1 AND serial_number IS NOT NULL AND is_stock_deduction = TRUE
+      SELECT serial_number FROM usage_logs 
+      WHERE part_number = $1 
+        AND serial_number IS NOT NULL
     `;
     const result = await pool.query(query, [part]);
     return result.rows.map(r => r.serial_number);
@@ -308,8 +314,10 @@ fastify.get("/api/identify-sn/:sn", async (request, reply) => {
     const sn = request.params.sn.trim();
     const query = `
       SELECT part_number FROM shipment_items 
-      WHERE serial_number = $1 AND status = 'RECEIVED' 
-      AND serial_number NOT IN (SELECT serial_number FROM usage_logs WHERE serial_number IS NOT NULL AND is_stock_deduction = TRUE)
+      WHERE serial_number = $1 
+        AND status = 'RECEIVED' 
+        AND (classification IS NULL OR classification::text NOT IN ('CUSTOMER_SPECIFIC', 'FOC'))
+        AND serial_number NOT IN (SELECT serial_number FROM usage_logs WHERE serial_number IS NOT NULL)
       LIMIT 1
     `;
     const result = await pool.query(query, [sn]);

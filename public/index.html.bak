@@ -1,0 +1,1837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AASP Cloud Inventory</title>
+    <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://unpkg.com/xlsx/dist/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', -apple-system, sans-serif; background-color: #F5F5F7; }
+        .glass-nav { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+        .smooth-shadow { box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03); }
+        input, select, textarea { transition: all 0.2s ease; }
+        input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(0, 113, 227, 0.2); border-color: #0071e3; }
+        @media print {
+            .no-print { display: none !important; }
+            .print-only-table { width: 100%; border: 1px solid #e5e7eb; }
+            .print-only-table th, .print-only-table td { border: 1px solid #e5e7eb; padding: 8px; }
+            body { background: white; padding: 0; margin: 0; }
+            #app { padding: 0; max-width: 100%; }
+            .smooth-shadow { box-shadow: none; border: none; }
+        }
+    </style>
+</head>
+<body class="text-gray-800 antialiased">
+
+<div id="app" class="min-h-screen flex flex-col relative">
+    <header class="no-print sticky top-0 z-40 glass-nav border-b border-gray-200">
+        <div class="max-w-[90rem] mx-auto px-4 sm:px-6 py-3 md:h-16 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex items-center space-x-2 shrink-0">
+                <svg class="w-6 h-6 text-slate-900" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+                <h1 class="text-xl font-bold tracking-tight text-gray-900">AASP Inventory</h1>
+            </div>
+            
+            <!-- Mobile-Friendly Scrollable Nav Bar -->
+            <nav class="flex overflow-x-auto w-full md:w-auto space-x-1 bg-gray-100 p-1 rounded-full border border-gray-200 items-center" style="scrollbar-width: none; -ms-overflow-style: none;">
+                <style>nav::-webkit-scrollbar { display: none; }</style>
+                <button @click="activeTab = 'report'" :class="activeTab === 'report' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'" class="px-5 py-1.5 rounded-full text-sm font-semibold transition-all whitespace-nowrap">Stock</button>
+                <button @click="activeTab = 'upload'" :class="activeTab === 'upload' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'" class="px-5 py-1.5 rounded-full text-sm font-semibold transition-all whitespace-nowrap">Data Hub</button>
+                <button @click="activeTab = 'awb'" :class="activeTab === 'awb' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'" class="px-5 py-1.5 rounded-full text-sm font-semibold transition-all whitespace-nowrap">Tracker</button>
+                <button @click="activeTab = 'receive'" :class="activeTab === 'receive' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'" class="px-5 py-1.5 rounded-full text-sm font-semibold transition-all whitespace-nowrap">Receive</button>
+                <button @click="activeTab = 'use'" :class="activeTab === 'use' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'" class="px-5 py-1.5 rounded-full text-sm font-semibold transition-all whitespace-nowrap">Use</button>
+                <button @click="activeTab = 'returns'" :class="activeTab === 'returns' ? 'bg-amber-500 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700'" class="px-5 py-1.5 rounded-full text-sm font-semibold transition-all whitespace-nowrap">Returns (RMA)</button>
+                <button @click="activeTab = 'reports'" :class="activeTab === 'reports' ? 'bg-slate-900 text-white shadow-sm' : 'text-gray-500 hover:text-gray-700'" class="px-5 py-1.5 rounded-full text-sm font-semibold transition-all whitespace-nowrap">Reports</button>
+                <button @click="activeTab = 'dashboard'" :class="activeTab === 'dashboard' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-500 hover:text-gray-700'" class="px-5 py-1.5 rounded-full text-sm font-semibold transition-all whitespace-nowrap">Dashboard</button>
+                
+                <div class="w-px h-5 bg-gray-300 mx-1 shrink-0"></div>
+                <button @click="activeTab = 'calculator'" :class="activeTab === 'calculator' ? 'bg-amber-700 text-white shadow-sm' : 'text-amber-700 hover:bg-amber-100'" class="px-4 py-1.5 rounded-full text-sm font-bold transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                    Calculator
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-[90rem] mx-auto w-full p-6 pt-8">
+        
+        <!-- DASHBOARD TAB -->
+        <div v-show="activeTab === 'dashboard'" class="bg-white rounded-2xl smooth-shadow border border-gray-100 p-8 max-w-[90rem] mx-auto no-print">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 border-b border-gray-100 pb-6">
+                <div>
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900">Inventory Analytics</h2>
+                    <p class="text-sm text-gray-500 mt-1">Select an analytics view to visualize your data.</p>
+                </div>
+                
+                <div class="flex flex-wrap items-center gap-3">
+                    <div v-if="dashboardMode === 'usage'" class="flex items-center gap-3 bg-gray-50 p-2 rounded-xl border border-gray-200">
+                        <select v-model="dashTechFilter" class="p-1.5 bg-transparent border-none text-sm font-semibold text-gray-700 outline-none cursor-pointer border-r border-gray-200">
+                            <option value="">All Technicians</option>
+                            <option v-for="tech in uniqueTechnicians" :key="tech" :value="tech">{{ tech }}</option>
+                        </select>
+                        <div class="flex items-center gap-2 px-2"><label class="text-[10px] font-bold text-gray-500 uppercase">From</label><input v-model="dashStart" type="date" class="p-1 bg-transparent border-none text-sm font-medium outline-none"></div>
+                        <div class="w-px h-6 bg-gray-300"></div>
+                        <div class="flex items-center gap-2 px-2"><label class="text-[10px] font-bold text-gray-500 uppercase">To</label><input v-model="dashEnd" type="date" class="p-1 bg-transparent border-none text-sm font-medium outline-none"></div>
+                    </div>
+
+                    <select v-model="dashboardMode" class="bg-white border border-gray-200 text-gray-800 font-bold py-2.5 px-5 rounded-lg focus:ring-2 focus:ring-[#0071e3] focus:outline-none text-sm shadow-sm cursor-pointer">
+                        <option value="stock">Stock Analytics</option>
+                        <option value="usage">Usage & Repairs</option>
+                    </select>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 min-h-[450px]">
+                <div class="bg-gray-50/50 rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col">
+                    <h3 class="text-lg font-bold text-gray-900 mb-1">{{ dashboardMode === 'stock' ? 'Live Stock by Category' : 'Repairs by Device Family' }}</h3>
+                    <p class="text-xs text-gray-500 mb-6">Click a slice on the chart to view the detailed model breakdown.</p>
+                    
+                    <div v-show="dashboardMode === 'stock'" id="stockMainChart" class="w-full h-[380px] flex justify-center"></div>
+                    <div v-show="dashboardMode === 'usage'" id="usageMainChart" class="w-full h-[380px] flex justify-center">
+                        <span v-if="filteredDashUsage.length === 0" class="text-gray-400 font-medium text-sm mt-10">No usage data for this period.</span>
+                    </div>
+                </div>
+                
+                <!-- DAILY USAGE TIMELINE (NEW) -->
+                <div v-show="dashboardMode === 'usage'" class="bg-gray-50/50 rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col mt-8 w-full">
+                    <div class="flex justify-between items-start mb-6">
+                        <div>
+                            <h3 class="text-lg font-bold text-gray-900 mb-1">Daily Repair Volume</h3>
+                            <p class="text-xs text-gray-500">Timeline of parts consumed day over day.</p>
+                        </div>
+                    </div>
+                    
+                    <div id="dailyUsageChart" class="w-full h-[320px] flex justify-center items-center">
+                        <span v-if="filteredDashUsage.length === 0" class="text-gray-400 font-medium text-sm mt-10">No timeline data available for this period.</span>
+                    </div>
+                </div>
+
+                <div class="bg-gray-50/50 rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col">
+                    <div class="flex justify-between items-start mb-6">
+                        <div>
+                            <h3 class="text-lg font-bold text-gray-900 mb-1">Top 15 Models Breakdown</h3>
+                            <p v-if="dashboardMode === 'stock'" class="text-xs text-gray-500">
+                                Viewing physical stock for <span class="font-bold text-[#0071e3]">{{ selectedStockCategory || 'All Categories' }}</span>
+                            </p>
+                            <p v-if="dashboardMode === 'usage'" class="text-xs text-gray-500">
+                                Viewing parts consumed for <span class="font-bold text-green-600">{{ selectedUsageFamily || 'All Devices' }}</span>
+                            </p>
+                        </div>
+                        <button v-if="dashboardMode === 'stock' && selectedStockCategory" @click="selectedStockCategory = null; renderStockDrilldown()" class="text-xs font-bold text-gray-600 hover:text-gray-900 bg-white border border-gray-200 px-3 py-1.5 rounded-lg shadow-sm transition">Clear Filter</button>
+                        <button v-if="dashboardMode === 'usage' && selectedUsageFamily" @click="selectedUsageFamily = null; renderUsageDrilldown()" class="text-xs font-bold text-gray-600 hover:text-gray-900 bg-white border border-gray-200 px-3 py-1.5 rounded-lg shadow-sm transition">Clear Filter</button>
+                    </div>
+                    
+                    <div v-show="dashboardMode === 'stock'" id="stockDrillChart" class="w-full h-[380px] flex justify-center items-center"></div>
+                    <div v-show="dashboardMode === 'usage'" id="usageDrillChart" class="w-full h-[380px] flex justify-center items-center">
+                        <span v-if="filteredDashUsage.length === 0" class="text-gray-400 font-medium text-sm mt-10">No usage data for this period.</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stock Report -->
+        <div v-show="activeTab === 'report'" class="bg-white rounded-2xl smooth-shadow border border-gray-100 p-8">
+            <h2 class="text-2xl font-bold tracking-tight text-gray-900 mb-6 no-print">Live Stock Balance</h2>
+            
+            <div class="flex flex-col xl:flex-row justify-between items-center bg-white p-3 rounded-xl shadow-sm border border-gray-100 mb-6 gap-4 no-print">
+                <div class="flex flex-wrap w-full xl:w-auto gap-3">
+                    <select v-model="categoryFilter" class="bg-gray-50 border border-gray-200 text-gray-700 py-2.5 px-4 rounded-lg focus:ring-2 focus:ring-[#0071e3] focus:outline-none text-sm font-medium transition min-w-[140px]">
+                        <option value="">All Categories</option>
+                        <option v-for="category in uniqueCategories" :key="category" :value="category">{{ category }}</option>
+                    </select>
+
+                    <select v-model="modelFilter" class="bg-gray-50 border border-gray-200 text-gray-700 py-2.5 px-4 rounded-lg focus:ring-2 focus:ring-[#0071e3] focus:outline-none text-sm font-medium transition min-w-[140px]">
+                        <option value="">All Models</option>
+                        <option v-for="model in uniqueModels" :key="model" :value="model">{{ model }}</option>
+                    </select>
+                    
+                    <input type="text" v-model="searchQuery" placeholder="Search Part Number..." class="w-full xl:w-64 bg-gray-50 border border-gray-200 text-gray-700 py-2.5 px-4 rounded-lg focus:ring-2 focus:ring-[#0071e3] focus:outline-none text-sm transition">
+                </div>
+
+                <div class="flex items-center gap-3 w-full xl:w-auto justify-between xl:justify-end">
+                    <div class="flex bg-gray-100 p-1 rounded-lg">
+                        <label class="flex items-center text-sm font-medium px-4 py-1.5 rounded-md cursor-pointer transition-colors" :class="showDetails ? 'bg-white shadow-sm text-[#0071e3]' : 'text-gray-500 hover:text-gray-700'">
+                            <input type="checkbox" v-model="showDetails" class="hidden">
+                            Breakdown
+                        </label>
+                        <label class="flex items-center text-sm font-medium px-4 py-1.5 rounded-md cursor-pointer transition-colors" :class="hideFOC ? 'bg-white shadow-sm text-[#0071e3]' : 'text-gray-500 hover:text-gray-700'">
+                            <input type="checkbox" v-model="hideFOC" class="hidden">
+                            Hide FOC
+                        </label>
+                    </div>
+                    <div class="w-px h-6 bg-gray-300 mx-2 hidden md:block"></div>
+                    <div class="flex gap-1">
+                        <button @click="fetchStock" title="Refresh" class="p-2 text-gray-500 hover:text-[#0071e3] hover:bg-blue-50 rounded-lg transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        </button>
+                        <button @click="printPage" title="Print" class="p-2 text-gray-500 hover:text-gray-800 hover:bg-gray-100 rounded-lg transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                        </button>
+                        <button @click="exportStock" title="Export Excel" class="p-2 text-green-600 hover:text-green-800 hover:bg-green-50 rounded-lg transition">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="overflow-auto max-h-[75vh] rounded-xl border border-gray-200">
+                <table class="w-full text-left whitespace-nowrap print-only-table relative">
+                    <thead class="sticky top-0 z-20 bg-gray-50 shadow-sm outline outline-1 outline-gray-200">
+                        <tr class="text-gray-600 text-xs uppercase tracking-wider">
+                            <th class="p-4 font-semibold">Part Number</th>
+                            <th class="p-4 font-semibold">Model & Description</th>
+                            <th v-if="showDetails" class="p-4 font-semibold text-center text-gray-400 border-l border-gray-200">Seed</th>
+                            <th v-if="showDetails" class="p-4 font-semibold text-center text-gray-400">Refilled</th>
+                            <th v-if="showDetails" class="p-4 font-semibold text-center text-gray-400 border-r border-gray-200">Used</th>
+                            <th class="p-4 font-semibold text-center bg-gray-100/50">Physical In-Stock</th>
+                            <th class="p-4 font-semibold text-center text-blue-600">Incoming</th>
+                            <th class="p-4 font-semibold text-center text-amber-600">Reserved</th>
+                            <th class="p-4 font-bold text-gray-900 text-center">Available</th>
+                            <th class="p-4 font-semibold text-center no-print">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <template v-for="item in filteredStock" :key="item.part_number">
+                            <tr class="hover:bg-gray-50/50 transition group/row">
+                                <td class="p-4 cursor-pointer" @click="toggleExpand(item)">
+                                    <div class="flex items-center gap-2 group-hover/row:text-[#0071e3]">
+                                        <svg class="w-4 h-4 text-gray-400 transition-transform" :class="{'rotate-90': expandedRow === item.part_number}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                                        <span class="font-mono text-sm font-bold text-[#0071e3] group-hover/row:underline">{{ item.part_number }}</span>
+                                    </div>
+                                </td>
+                                <td class="p-4 group/edit">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div>
+                                            <div class="text-sm font-bold text-gray-900">{{ item.model }}</div>
+                                            <div class="text-[11px] text-gray-500 mt-0.5 whitespace-normal w-48 leading-tight">{{ item.description }}</div>
+                                        </div>
+                                        <button @click.stop="openEditModal(item)" class="opacity-0 group-hover/edit:opacity-100 text-gray-400 hover:text-[#0071e3] transition p-1 no-print rounded hover:bg-blue-50" title="Edit Part Details">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                                        </button>
+                                    </div>
+                                </td>
+                                <td v-if="showDetails" class="p-4 text-center text-sm font-medium text-gray-500 border-l border-gray-100">{{ item.current_seed_qty }}</td>
+                                <td v-if="showDetails" class="p-4 text-center text-sm font-medium text-blue-500">+{{ item.total_refilled_received }}</td>
+                                <td v-if="showDetails" class="p-4 text-center text-sm font-medium text-red-400 border-r border-gray-100">-{{ item.total_used }}</td>
+                                <td class="p-4 text-center text-sm font-bold text-gray-900 bg-gray-50/30">{{ item.remaining_stock }}</td>
+                                
+                                <!-- NEW INCOMING COLUMN TOOLTIP BLOCK -->
+                                <td class="p-4 text-center relative">
+                                    <div class="group inline-block">
+                                        <span v-if="item.incoming_total > 0" class="inline-flex items-center justify-center px-3 py-1 rounded-full text-sm font-bold bg-blue-100 text-blue-700 border border-blue-200 cursor-help shadow-sm">
+                                            +{{ item.incoming_total }}
+                                        </span>
+                                        <span v-else class="text-sm text-gray-400 font-medium">0</span>
+
+                                        <!-- Hover Tooltip Box -->
+                                        <div class="relative inline-block group"
+                                         onmouseenter="const g=document.getElementById('global-incoming-tip'),src=this.querySelector('[data-tip-src]');if(g&&src){g.innerHTML=src.innerHTML;g.style.display='block';const r=this.getBoundingClientRect(),th=g.offsetHeight||120,tbl=this.closest('table'),minY=tbl?tbl.getBoundingClientRect().top+48:320,cx=Math.min(Math.max(r.left+r.width/2,140),window.innerWidth-140),below=(r.top-th-12)<minY&&(r.bottom+th+12)<window.innerHeight;g.style.left=(cx-128)+'px';g.style.top=(below?(r.bottom+8):(r.top-th-8))+'px';const arr=g.querySelector('[data-arrow]');if(arr)arr.className=below?'absolute bottom-full left-1/2 -translate-x-1/2 border-4 border-transparent border-b-slate-900':'absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900';}"
+                                         onmouseleave="const g=document.getElementById('global-incoming-tip');if(g)g.style.display='none';">
+                                        <!-- Keep your existing +{{ item.incoming_total }} badge right here -->
+
+                                        <div data-tip-src v-if="item.incoming_total > 0" class="hidden">
+                                            <div class="font-bold text-gray-300 border-b border-gray-700 pb-2 mb-2 uppercase tracking-wider text-[10px]">Incoming Details (Refilled)</div>
+                                            <div v-for="inc in item.incoming_details" :key="inc.awb" class="flex justify-between items-center py-1">
+                                                <div>
+                                                    <span class="font-mono text-blue-300 font-bold block">{{ inc.awb }}</span>
+                                                    <span class="text-[9px] text-gray-400 uppercase tracking-widest">{{ inc.classification }}</span>
+                                                </div>
+                                                <span class="font-bold text-base bg-white/10 px-2 py-0.5 rounded">{{ inc.qty }}</span>
+                                            </div>
+                                            <div data-arrow class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900"></div>
+                                        </div>
+                                    </div>
+                                       
+                                        <div v-if="item.incoming_total > 0" class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 w-64 bg-slate-900 text-white text-xs rounded-xl p-3 shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50 pointer-events-none">
+                                            <div class="font-bold text-gray-300 border-b border-gray-700 pb-2 mb-2 uppercase tracking-wider text-[10px]">Incoming Details (Refilled)</div>
+                                            <div v-for="inc in item.incoming_details" :key="inc.awb" class="flex justify-between items-center py-1">
+                                                <div>
+                                                    <span class="font-mono text-blue-300 font-bold block">{{ inc.awb }}</span>
+                                                    <span class="text-[9px] text-gray-400 uppercase tracking-widest">{{ inc.classification }}</span>
+                                                </div>
+                                                <span class="font-bold text-base bg-white/10 px-2 py-0.5 rounded">{{ inc.qty }}</span>
+                                            </div>
+                                            <!-- Arrow pointing down -->
+                                            <div class="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-slate-900"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                                
+                                <td class="p-4 text-center">
+                                    <button v-if="item.total_reserved > 0" @click="viewReservations(item.part_number)" class="inline-flex items-center justify-center px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-700 hover:bg-amber-200 transition shadow-sm cursor-pointer">{{ item.total_reserved }} Waiting</button>
+                                    <span v-else class="text-sm text-gray-400 font-medium">0</span>
+                                </td>
+                                <td class="p-4 text-center">
+                                    <span class="inline-flex items-center justify-center px-3 py-1 rounded-full text-sm font-bold" :class="item.available_stock <= 0 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'">{{ item.available_stock }}</span>
+                                </td>
+                                <td class="p-4 text-center no-print">
+                                    <button @click="openReserveModal(item.part_number)" class="text-xs font-bold text-[#0071e3] hover:text-[#005bb5] px-3 py-1.5 border border-[#0071e3]/30 rounded-lg hover:bg-blue-50 transition shadow-sm">Reserve</button>
+                                </td>
+                            </tr>
+                            <tr v-if="expandedRow === item.part_number" class="bg-blue-50/10 border-b-2 border-blue-100 shadow-inner">
+                                <td :colspan="showDetails ? 10 : 7" class="p-6">
+                                    <div class="max-w-4xl border border-blue-200 bg-white rounded-xl p-5 shadow-sm">
+                                        <div class="flex justify-between items-center mb-4">
+                                            <h4 class="text-sm font-bold text-gray-900 flex items-center gap-2">
+                                                <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"></path></svg>
+                                                Individual Unit Tracking
+                                            </h4>
+                                            <p class="text-xs text-gray-500 font-medium">
+                                                <span class="text-gray-800 font-bold">{{ item.remaining_stock }}</span> physical units &bull; 
+                                                <span class="text-green-600 font-bold">{{ expandedSerials.length }}</span> locked S/N &bull; 
+                                                <span class="text-amber-600 font-bold">{{ Math.max(0, item.remaining_stock - expandedSerials.length) }}</span> unlinked
+                                            </p>
+                                        </div>
+                                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                                            <div v-for="(sn, idx) in expandedSerials" :key="'sn-'+idx" class="flex items-center justify-between p-2.5 bg-gray-50 border border-gray-200 rounded-lg">
+                                                <div class="flex items-center gap-2 text-gray-700">
+                                                    <svg class="w-4 h-4 text-green-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"></path></svg>
+                                                    <span class="font-mono text-sm font-semibold">{{ sn }}</span>
+                                                </div>
+                                                <div class="flex items-center gap-1.5">
+                                                    <span class="text-[10px] uppercase font-bold text-gray-400 bg-white px-2 py-0.5 rounded border border-gray-200">Locked</span>
+                                                    <button @click.stop="editSerialNumber(item.part_number, sn)" title="Edit Serial Number" class="text-gray-400 hover:text-[#0071e3] hover:bg-blue-50 p-1 rounded transition">
+                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <div v-for="i in Math.max(0, item.remaining_stock - expandedSerials.length)" :key="'empty-'+i" class="flex items-center gap-2">
+                                                <input v-model="newSerialsInput[i]" @keyup.enter="saveRowSn(item.part_number, i)" type="text" placeholder="Scan or type S/N..." class="flex-1 p-2.5 border border-blue-200 rounded-lg font-mono text-sm outline-none focus:ring-2 focus:ring-[#0071e3] bg-white shadow-sm transition">
+                                                <button @click="saveRowSn(item.part_number, i)" class="bg-[#0071e3] hover:bg-[#005bb5] text-white px-4 py-2.5 rounded-lg text-sm font-bold shadow-sm transition">Save</button>
+                                            </div>
+                                        </div>
+                                        <div v-if="item.remaining_stock === 0" class="text-sm text-gray-500 italic p-3 text-center bg-gray-50 rounded-lg border border-dashed border-gray-300">There is no stock available for this part.</div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </template>
+                        <tr v-if="filteredStock.length === 0"><td :colspan="showDetails ? 10 : 7" class="p-12 text-center text-gray-400 font-medium">No parts found matching your criteria.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Data Hub (Uploads) -->
+        <div v-show="activeTab === 'upload'" class="bg-white rounded-2xl smooth-shadow border border-gray-100 p-8 max-w-6xl mx-auto no-print">
+            <h2 class="text-2xl font-bold tracking-tight text-gray-900 mb-2">Data Hub</h2>
+            <p class="text-sm text-gray-500 mb-8">Centralized bulk operations for incoming shipments and daily usage logs.</p>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
+                <div class="bg-gray-50/50 p-6 rounded-2xl border border-gray-100 flex flex-col">
+                    <h3 class="text-sm font-bold text-gray-400 uppercase tracking-wider mb-5">Incoming Shipments (Packing Lists)</h3>
+                    
+                    <div class="border-2 border-dashed border-gray-200 rounded-2xl p-6 text-center bg-white hover:bg-gray-50 transition mb-4 shadow-sm">
+                        <div class="mx-auto w-10 h-10 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mb-3">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path></svg>
+                        </div>
+                        <p class="font-semibold text-gray-900 mb-2 text-sm">Upload Excel File (.xls)</p>
+                        <input type="file" accept=".xls,.xlsx,.csv" @change="uploadAppleExcel" class="w-full text-xs text-gray-500 file:mr-4 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 transition cursor-pointer" />
+                    </div>
+                    
+                    <div class="flex-grow flex flex-col justify-end">
+                        <textarea v-model="rawPDFText" rows="3" placeholder="Or paste raw PDF text here..." class="w-full p-3 border border-gray-200 rounded-xl font-mono text-xs bg-white text-gray-700 resize-none shadow-sm mb-3"></textarea>
+                        <button @click="parseAppleText" class="w-full bg-slate-900 hover:bg-black text-white font-semibold py-2.5 rounded-xl transition shadow-sm text-sm">Extract Text</button>
+                    </div>
+                </div>
+
+                <div class="bg-gray-50/50 p-6 rounded-2xl border border-gray-100 flex flex-col">
+                    <h3 class="text-sm font-bold text-gray-400 uppercase tracking-wider mb-5">Daily Usage Logs (CSO Sheet Compatible)</h3>
+                    <div class="border-2 border-dashed border-gray-200 rounded-2xl p-8 text-center bg-white hover:bg-gray-50 transition flex-grow flex flex-col items-center justify-center shadow-sm">
+                        <div class="mx-auto w-12 h-12 bg-green-100 text-green-600 rounded-full flex items-center justify-center mb-4">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        </div>
+                        <p class="font-bold text-gray-900 mb-2">Upload CSO Usage Excel</p>
+                        <p class="text-xs text-gray-500 mb-6 px-4">Supports <strong>Repair ID</strong>, <strong>Parts Number</strong>, <strong>Device's Serial Number</strong>, <strong>Repair in Progress</strong> (Stock/No Stock), and <strong>Technician Name</strong>.</p>
+                        <input type="file" accept=".xls,.xlsx,.csv" @change="uploadBulkUseExcel" class="w-full max-w-xs text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-bold file:bg-green-50 file:text-green-700 hover:file:bg-green-100 transition cursor-pointer" />
+                    </div>
+                </div>
+            </div>
+
+            <div v-if="parsedItems.length > 0" class="border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
+                <div class="bg-blue-50/50 p-4 border-b border-gray-200 flex justify-between items-center">
+                    <div class="flex items-center gap-4">
+                        <span class="font-bold text-blue-900 flex items-center gap-2">AWB: {{ parsedAwb }}</span>
+                    </div>
+                    <span class="text-xs font-bold bg-white text-blue-700 px-3 py-1 rounded-full border border-blue-100 shadow-sm">{{ parsedItems.length }} parts</span>
+                </div>
+                <table class="w-full text-left text-sm">
+                    <thead>
+                        <tr class="bg-gray-50 text-gray-500 border-b border-gray-100 text-xs uppercase tracking-wider">
+                            <th class="p-3 pl-6 font-semibold">Part Number</th>
+                            <th class="p-3 font-semibold text-purple-700">PO Number</th>
+                            <th class="p-3 font-semibold text-amber-700">Repair ID (G-Code)</th>
+                            <th class="p-3 font-semibold">Serial Number</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <tr v-for="(item, idx) in parsedItems" :key="idx" class="hover:bg-gray-50">
+                            <td class="p-3 pl-6 font-mono font-bold text-gray-800">{{ item.partNumber }}</td>
+                            <td class="p-3 font-mono font-medium text-purple-700 bg-purple-50/30">{{ item.poNumber || 'N/A' }}</td>
+                            <td class="p-3 font-mono font-medium text-amber-700 bg-amber-50/30">{{ item.repairId || 'No G-Code Found' }}</td>
+                            <td class="p-3 font-mono text-blue-600 text-xs">{{ item.serialNumber || 'N/A' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <div class="p-5 bg-gray-50 text-right border-t border-gray-100">
+                    <button @click="submitParsedList" :disabled="isSaving" class="bg-[#0071e3] hover:bg-[#005bb5] text-white px-8 py-2.5 rounded-full font-semibold shadow-sm transition">
+                        {{ isSaving ? 'Saving...' : 'Confirm & Save Shipment' }}
+                    </button>
+                </div>
+            </div>
+            <div v-if="successMsg && activeTab === 'upload'" class="mt-6 flex items-center gap-3 p-4 bg-green-50 text-green-800 rounded-xl border border-green-100 font-medium">{{ successMsg }}</div>
+        </div>
+
+        <!-- AWB Tracker -->
+        <div v-show="activeTab === 'awb'" class="bg-white rounded-2xl smooth-shadow border border-gray-100 p-8 no-print">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-2xl font-bold tracking-tight text-gray-900">Shipment Tracker</h2>
+                <button @click="fetchAWBs" class="bg-white border border-gray-200 px-4 py-2.5 rounded-xl text-sm hover:bg-gray-50 font-semibold shadow-sm text-gray-700 transition">Refresh</button>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div v-for="awb in awbList" :key="awb.awb_number" class="border border-gray-200 rounded-2xl p-6 bg-white shadow-sm hover:shadow-md transition">
+                    <div class="flex justify-between items-start mb-4">
+                        <div>
+                            <h3 class="text-xl font-bold text-gray-900 flex items-center flex-wrap gap-2">
+                                AWB {{ awb.awb_number }}
+                            </h3>
+                        </div>
+                        <span v-if="awb.received_parts === awb.total_parts" class="bg-green-100 text-green-700 text-xs font-bold px-3 py-1 rounded-full shrink-0">Completed</span>
+                        <span v-else class="bg-blue-100 text-blue-700 text-xs font-bold px-3 py-1 rounded-full shrink-0">In Transit</span>
+                    </div>
+                    <div class="flex justify-between items-end mb-2 mt-2">
+                        <span class="text-[11px] font-bold text-gray-400 uppercase tracking-wider">Arrival Status</span>
+                        <span class="text-sm font-extrabold" :class="awb.received_parts === awb.total_parts ? 'text-green-600' : 'text-[#0071e3]'">
+                            {{ awb.received_parts }} / {{ awb.total_parts }} Arrived
+                        </span>
+                    </div>
+                    <div class="w-full bg-gray-100 rounded-full h-2 mb-5 overflow-hidden">
+                        <div :class="awb.received_parts === awb.total_parts ? 'bg-green-500' : 'bg-[#0071e3]'" class="h-full transition-all duration-500 ease-out" :style="{ width: Math.round((awb.received_parts / awb.total_parts) * 100) + '%' }"></div>
+                    </div>
+                    <div class="border-t border-gray-100 pt-4 max-h-48 overflow-y-auto pr-2 custom-scrollbar">
+                        <div v-for="(item, idx) in awb.items" :key="'item-'+idx" class="flex justify-between items-center py-2 border-b border-gray-50 last:border-0 text-sm">
+                            <span class="font-mono font-medium text-gray-800 flex items-center gap-1.5 flex-wrap">
+                                {{ item.part }} 
+                                <span v-if="item.po_number && item.po_number !== 'N/A'" class="text-[10px] font-bold bg-purple-50 text-purple-700 px-1.5 py-0.5 rounded border border-purple-200">
+                                    PO: {{ item.po_number }}
+                                </span>
+                                <span v-if="item.repair_id" class="text-[10px] font-bold bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded border border-amber-200">
+                                    {{ item.repair_id }}
+                                </span>
+                                <span v-if="isRefilledPart(item.repair_id)" class="text-[9px] font-bold bg-[#0071e3]/10 text-[#0071e3] px-1.5 py-0.5 rounded border border-[#0071e3]/20 uppercase tracking-wider">
+                                    Refilled
+                                </span>
+                                <span v-if="item.sn" class="text-gray-400 text-xs">({{ item.sn }})</span>
+                            </span>
+                            <span class="font-semibold text-xs shrink-0" :class="item.status === 'RECEIVED' ? 'text-green-600' : 'text-amber-500'">{{ item.status === 'RECEIVED' ? '✓ Received' : 'Pending' }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Receive Parts -->
+        <div v-show="activeTab === 'receive'" class="bg-white rounded-2xl smooth-shadow border border-gray-100 p-8 max-w-4xl mx-auto no-print">
+            <h2 class="text-2xl font-bold tracking-tight text-gray-900 mb-2">Receive Parts</h2>
+            <div class="flex space-x-3 mb-8 mt-6">
+                <input v-model="receiveSearch" @keyup.enter="searchExpected" type="text" placeholder="Scan Barcode (S/N or Part Number)..." class="flex-1 p-4 bg-gray-50 border border-gray-200 rounded-xl font-mono text-lg outline-none focus:ring-2 focus:ring-[#0071e3]">
+                <button @click="searchExpected" class="bg-slate-900 hover:bg-black text-white px-8 py-4 rounded-xl font-bold shadow-sm transition">Search</button>
+                <button @click="showManualModal = true" class="bg-blue-100 hover:bg-blue-200 text-blue-800 px-6 py-4 rounded-xl font-bold shadow-sm transition whitespace-nowrap">Manual Add</button>
+            </div>
+
+            <div v-if="expectedItems.length > 0" class="space-y-4">
+                <div v-for="item in expectedItems" :key="item.id" class="p-6 border border-[#0071e3]/20 rounded-2xl bg-blue-50/20 flex flex-col md:flex-row gap-6 items-start md:items-center justify-between shadow-sm">
+                    <div class="flex-1 w-full">
+                        <div class="flex items-center flex-wrap gap-2 mb-2">
+                            <span class="bg-blue-100 text-blue-800 text-sm font-extrabold px-3 py-1 rounded-md uppercase tracking-wide shadow-sm border border-blue-200">AWB: {{ item.awb_number }}</span>
+                            <span v-if="item.po_number && item.po_number !== 'N/A'" class="bg-purple-100 text-purple-800 text-xs font-bold px-2 py-1 rounded-md uppercase tracking-wide border border-purple-200">PO: {{ item.po_number }}</span>
+                            <span v-if="item.repair_id" class="bg-amber-100 text-amber-800 text-xs font-bold px-2 py-1 rounded-md uppercase tracking-wide border border-amber-200">Repair: {{ item.repair_id }}</span>
+                            
+                            <!-- NEW DYNAMIC REFILLED BADGE -->
+                            <span v-if="isRefilledPart(item.repair_id)" class="bg-[#0071e3]/10 text-[#0071e3] text-xs font-bold px-2 py-1 rounded-md uppercase tracking-wide border border-[#0071e3]/20 shadow-sm flex items-center gap-1">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                                Refilled Part
+                            </span>
+                        </div>
+                        <p class="font-mono font-extrabold text-2xl text-gray-900 mb-4 mt-2">{{ item.part_number }}</p>
+                        <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Serial Number</label>
+                        <input v-model="item.serial_number" type="text" placeholder="Optional S/N..." class="w-full p-2.5 border border-gray-300 rounded-lg font-mono text-sm outline-none focus:ring-2 focus:ring-[#0071e3] bg-white">
+                    </div>
+                    <div class="flex flex-col space-y-3 w-full md:w-56 shrink-0">
+                        <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Classification</label>
+                        <select v-model="item.classification" class="w-full p-2.5 border border-gray-300 rounded-lg text-sm bg-white font-semibold text-gray-700 outline-none focus:ring-2 focus:ring-[#0071e3]">
+                            <option value="REFILLED">Refilled Stock</option>
+                            <option value="NEW_SEED">New Seed Stock</option>
+                            <option value="CUSTOMER_SPECIFIC">Customer Specific</option>
+                            <option value="FOC">FOC (Consumable)</option>
+                            <option value="TOOLS">Tools</option>
+                        </select>
+                        <button @click="markReceived(item)" class="w-full bg-[#0071e3] hover:bg-[#005bb5] text-white px-4 py-3 rounded-lg font-bold shadow-md transition">Check In Part</button>
+                    </div>
+                </div>
+            </div>
+            <div v-if="successMsg && activeTab === 'receive'" class="mt-6 flex items-center gap-3 p-4 bg-green-50 text-green-800 rounded-xl border border-green-100 font-medium">{{ successMsg }}</div>
+        </div>
+
+        <!-- Use Parts -->
+        <div v-show="activeTab === 'use'" class="bg-white rounded-2xl smooth-shadow border border-gray-100 p-8 max-w-2xl mx-auto no-print">
+            <h2 class="text-2xl font-bold tracking-tight text-gray-900 mb-8 text-center">Record Part Usage</h2>
+            
+            <div class="bg-gray-50/50 p-6 rounded-2xl border border-gray-100">
+                <h3 class="text-sm font-bold text-gray-400 uppercase tracking-wider mb-5">Manual Entry</h3>
+                
+                <div v-if="!useForm.partNumber" class="mb-4">
+                    <input v-model="useSearch" @keyup.enter="findPartToUse" type="text" placeholder="Scan Barcode..." class="w-full p-4 bg-white border border-gray-200 rounded-xl font-mono text-lg outline-none focus:ring-2 focus:ring-[#0071e3] shadow-sm">
+                    <button @click="findPartToUse" class="mt-3 w-full bg-slate-900 hover:bg-black text-white px-8 py-3.5 rounded-xl font-bold transition shadow-sm">Locate Part</button>
+                    <p v-if="useSearchError" class="text-red-600 text-sm mt-3 font-medium">{{ useSearchError }}</p>
+                </div>
+
+                <form @submit.prevent="usePart" class="space-y-4" v-if="useForm.partNumber">
+                    <div class="p-5 bg-white border border-gray-200 rounded-xl flex justify-between items-center shadow-sm">
+                        <div>
+                            <p class="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">Target Component</p>
+                            <p class="font-mono font-extrabold text-xl text-slate-900">{{ useForm.partNumber }}</p>
+                        </div>
+                        <button type="button" @click="resetUseForm" class="text-sm text-[#0071e3] font-semibold hover:underline">Change Part</button>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Date Used (Optional)</label>
+                            <input v-model="useForm.usedDate" type="date" class="w-full p-2.5 bg-white border border-gray-200 rounded-lg font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-[#0071e3] shadow-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Repair ID *</label>
+                            <input v-model="useForm.repairId" type="text" required class="w-full p-2.5 bg-white border border-gray-200 rounded-lg font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-[#0071e3] shadow-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Technician Name *</label>
+                            <input v-model="useForm.technician" type="text" required class="w-full p-2.5 bg-white border border-gray-200 rounded-lg font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-[#0071e3] shadow-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Device Serial Number</label>
+                            <input v-model="useForm.deviceSn" type="text" placeholder="e.g. C02ABCDEF" class="w-full p-2.5 bg-white border border-gray-200 rounded-lg font-mono text-sm text-gray-900 outline-none focus:ring-2 focus:ring-[#0071e3] shadow-sm">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Warranty Status</label>
+                            <select v-model="useForm.warrantyStatus" class="w-full p-2.5 bg-white border border-gray-200 rounded-lg font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-[#0071e3] shadow-sm cursor-pointer">
+                                <option value="W">W (In Warranty)</option>
+                                <option value="OW">OW (Out of Warranty)</option>
+                                <option value="SSO">SSO / REP</option>
+                                <option value="CRU">CRU</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">KGB S/N (New Part)</label>
+                            <select v-if="availableSerials.length > 0" v-model="useForm.serialNumber" class="w-full p-2.5 bg-white border border-gray-200 rounded-lg font-mono text-sm text-gray-900 outline-none focus:ring-2 focus:ring-[#0071e3] cursor-pointer shadow-sm">
+                                <option value="">-- Non-Serialized --</option>
+                                <option v-for="sn in availableSerials" :key="sn" :value="sn">{{ sn }}</option>
+                            </select>
+                            <div v-else class="p-2.5 bg-white border border-gray-200 rounded-lg shadow-sm"><p class="text-sm text-gray-500 italic">No serialized units available. Logging as non-serialized.</p></div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">KBB S/N (Defective Part)</label>
+                            <input v-model="useForm.kbbSerial" type="text" placeholder="Broken part S/N" class="w-full p-2.5 bg-white border border-gray-200 rounded-lg font-mono text-sm text-gray-900 outline-none focus:ring-2 focus:ring-[#0071e3] shadow-sm">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Repair In Progress (Source)</label>
+                            <select v-model="useForm.isStock" class="w-full p-2.5 bg-white border border-gray-200 rounded-lg font-semibold text-gray-900 outline-none focus:ring-2 focus:ring-[#0071e3] shadow-sm cursor-pointer">
+                                <option :value="true">Stock (Deduct from Physical Inventory)</option>
+                                <option :value="false">No Stock (Customer Ordered Part - Do not deduct)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button type="submit" class="w-full bg-[#0071e3] hover:bg-[#005bb5] text-white p-3.5 rounded-xl font-bold shadow-md transition text-base mt-2">Submit Usage Log</button>
+                </form>
+            </div>
+            
+            <div v-if="successMsg && activeTab === 'use'" class="mt-8 flex items-center gap-3 p-4 bg-green-50 text-green-800 rounded-xl border border-green-100 font-medium">{{ successMsg }}</div>
+        </div>
+
+        <!-- KBB RETURNS (RMA) TAB -->
+        <div v-show="activeTab === 'returns'" class="bg-white rounded-2xl smooth-shadow border border-gray-100 p-8 max-w-[90rem] mx-auto no-print">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 border-b border-gray-100 pb-6">
+                <div>
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900">KBB Returns Management (RMA)</h2>
+                    <p class="text-sm text-gray-500 mt-1">Track defective parts returning to Apple across both Stock and Customer orders.</p>
+                </div>
+                <div class="flex items-center gap-3">
+                    <input type="text" v-model="kbbSearch" placeholder="Search Repair ID or Part..." class="bg-gray-50 border border-gray-200 text-gray-700 py-2.5 px-4 rounded-xl focus:ring-2 focus:ring-[#0071e3] focus:outline-none text-sm font-medium w-64 shadow-sm">
+                    <button @click="fetchKBBs" class="bg-white border border-gray-200 px-4 py-2.5 rounded-xl text-sm hover:bg-gray-50 font-bold shadow-sm text-gray-700 transition">Refresh</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- PENDING RETURNS -->
+                <div class="bg-amber-50/40 rounded-2xl border border-amber-200/60 p-6 shadow-sm flex flex-col">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-bold text-amber-900 flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-amber-500"></span> Pending Apple Return Queue
+                        </h3>
+                        <span class="text-xs font-bold bg-amber-100 text-amber-800 px-3 py-1 rounded-full border border-amber-200">{{ filteredPendingKBBs.length }} items</span>
+                    </div>
+
+                    <div class="space-y-4 max-h-[650px] overflow-y-auto pr-2 custom-scrollbar flex-grow">
+                        <div v-for="kbb in filteredPendingKBBs" :key="kbb.id" class="bg-white border border-amber-200/80 p-5 rounded-xl shadow-sm hover:shadow transition">
+                            <div class="flex justify-between items-start mb-2">
+                                <div>
+                                    <span class="font-bold text-gray-900 text-base">{{ kbb.repair_id }}</span>
+                                    <span class="font-mono text-xs font-bold text-[#0071e3] ml-2 block sm:inline">{{ kbb.part_number }}</span>
+                                </div>
+                                <span class="text-[10px] bg-gray-100 text-gray-600 px-2 py-1 rounded font-bold uppercase">{{ kbb.technician }}</span>
+                            </div>
+                            
+                            <p class="text-xs text-gray-500 mb-3 leading-tight">{{ kbb.description || 'No description available' }}</p>
+                            
+                            <!-- The Cleaned Up Serial Number Badge -->
+                            <div class="text-xs text-gray-500 font-mono bg-gray-50 p-2.5 rounded-lg border border-gray-200 mb-4 flex flex-wrap justify-between items-center gap-3">
+                                <span>Device S/N: <strong class="text-gray-900 font-semibold">{{ kbb.device_serial }}</strong></span>
+                                <span v-if="kbb.good_serial && kbb.good_serial !== 'N/A'">KGB S/N: <strong class="text-blue-600 font-bold">{{ kbb.good_serial }}</strong></span>
+                                <span v-if="kbb.kbb_serial">KBB S/N: <strong class="text-amber-700 font-bold">{{ kbb.kbb_serial }}</strong></span>
+                            </div>
+
+                            <!-- The Actions Box (AWB and Shipping) -->
+                            <div class="flex flex-col gap-2 pt-3 border-t border-gray-100">
+                                <div class="flex gap-2">
+                                    <input v-model="kbb.inputKbbSerial" type="text" placeholder="KBB S/N (Defective)" class="flex-1 p-2 bg-gray-50 border border-gray-200 rounded-lg text-xs font-mono outline-none focus:ring-2 focus:ring-amber-500">
+                                    <input v-model="kbb.inputAwb" type="text" placeholder="Return Waybill (AWB)" class="flex-1 p-2 bg-gray-50 border border-gray-200 rounded-lg text-xs font-mono outline-none focus:ring-2 focus:ring-amber-500">
+                                    <button @click="processKbbReturn(kbb)" :disabled="!kbb.inputAwb" class="bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-lg text-xs font-bold transition disabled:opacity-50 shrink-0 shadow-sm">Ship</button>
+                                </div>
+                                <div class="flex justify-end mt-1">
+                                    <button @click="closeKbbReturn(kbb)" class="text-[11px] font-bold text-red-600 hover:text-red-800 hover:underline">Mark Non-Returnable / Beyond Repair &rarr;</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-if="filteredPendingKBBs.length === 0" class="text-center text-gray-400 font-medium py-12">No pending KBB returns found.</div>
+                    </div>
+                </div>
+
+                <!-- COMPLETED ARCHIVE (SHIPPED & CLOSED) -->
+                <div class="bg-gray-50/50 rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+                            <span class="w-3 h-3 rounded-full bg-green-500"></span> Resolved / Shipped Archive
+                        </h3>
+                        <span class="text-xs font-bold bg-gray-200 text-gray-700 px-3 py-1 rounded-full">{{ filteredResolvedKBBs.length }} items</span>
+                    </div>
+
+                    <div class="space-y-3 max-h-[650px] overflow-y-auto pr-2 custom-scrollbar flex-grow">
+                        <div v-for="kbb in filteredResolvedKBBs" :key="kbb.id" class="bg-white border border-gray-200 p-4 rounded-xl shadow-sm">
+                            <div class="flex justify-between items-start mb-2">
+                                <div>
+                                    <span class="font-bold text-gray-900 text-sm">{{ kbb.repair_id }}</span>
+                                    <span class="font-mono text-xs text-gray-600 ml-2">{{ kbb.part_number }}</span>
+                                </div>
+                                <span v-if="kbb.status === 'SHIPPED'" class="text-[10px] bg-green-100 text-green-800 border border-green-200 px-2 py-0.5 rounded font-bold uppercase">Shipped</span>
+                                <span v-else class="text-[10px] bg-gray-100 text-gray-600 border border-gray-200 px-2 py-0.5 rounded font-bold uppercase">Closed</span>
+                            </div>
+                            
+                            <div class="flex justify-between items-end text-xs text-gray-500 mt-2">
+                                <div>
+                                    <p v-if="kbb.return_awb" class="font-mono">Waybill: <strong class="text-green-700 font-bold">{{ kbb.return_awb }}</strong></p>
+                                    <p v-if="kbb.remark" class="italic text-gray-600">{{ kbb.remark }}</p>
+                                </div>
+                                <span class="text-[10px] text-gray-400 font-medium">{{ kbb.resolved_at ? new Date(kbb.resolved_at).toLocaleDateString() : '' }}</span>
+                            </div>
+                        </div>
+                        <div v-if="filteredResolvedKBBs.length === 0" class="text-center text-gray-400 font-medium py-12">No resolved KBB returns yet.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Audit Reports Tab -->
+        <div v-show="activeTab === 'reports'" class="bg-white rounded-2xl smooth-shadow border border-gray-100 p-8">
+            <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 gap-6 no-print border-b border-gray-100 pb-6">
+                <div class="flex items-center space-x-4">
+                    <h2 class="text-2xl font-bold tracking-tight text-gray-900">Audit Reports</h2>
+                    <select v-model="reportType" class="p-2 border border-gray-200 rounded-full bg-gray-50 font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-slate-900 text-sm">
+                        <option value="receiving">Receiving History</option>
+                        <option value="usage">Usage History</option>
+                        <option value="kbb">KBB Returns Tracker</option>
+                        <option value="inout">Stock In/Out (Monthly Balance)</option>
+                    </select>
+                </div>
+                <div class="flex flex-wrap items-center gap-3 bg-gray-50 p-2 rounded-2xl border border-gray-200">
+                    <div class="flex items-center gap-2 px-2"><label class="text-xs font-bold text-gray-500 uppercase">From</label><input v-model="reportStart" type="date" class="p-1.5 bg-transparent border-none text-sm font-medium outline-none"></div>
+                    <div class="w-px h-6 bg-gray-300"></div>
+                    <div class="flex items-center gap-2 px-2"><label class="text-xs font-bold text-gray-500 uppercase">To</label><input v-model="reportEnd" type="date" class="p-1.5 bg-transparent border-none text-sm font-medium outline-none"></div>
+                    
+                    <!-- NEW PART NUMBER FILTER -->
+                    <div class="w-px h-6 bg-gray-300"></div>
+                    <input v-model="reportPartFilter" type="text" placeholder="Filter Part No..." class="p-1.5 px-3 bg-white border border-gray-200 rounded-lg text-sm font-medium outline-none focus:ring-2 focus:ring-[#0071e3] w-36 shadow-sm">
+                    <!-- END NEW FILTER -->
+
+                    <button @click="fetchDataForReports" class="bg-white border border-gray-200 px-4 py-2 rounded-xl text-sm hover:bg-gray-50 font-bold shadow-sm transition ml-2">Fetch</button>
+                    <button @click="printPage" class="bg-slate-900 hover:bg-black text-white px-4 py-2 rounded-xl text-sm font-bold shadow-sm transition">Print</button>
+                    <button @click="exportReport" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-xl text-sm font-bold shadow-sm transition">Excel</button>
+                </div>
+            </div>
+
+            <div v-if="reportType === 'receiving'" class="overflow-x-auto rounded-xl border border-gray-100">
+                <table class="w-full text-left whitespace-nowrap print-only-table">
+                    <thead>
+                        <tr class="bg-gray-50/80 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-100">
+                            <th class="p-4 font-semibold">Date Received</th>
+                            <th class="p-4 font-semibold">AWB & Details</th>
+                            <th class="p-4 font-semibold">Part Details</th>
+                            <th class="p-4 font-semibold">Serial Number</th>
+                            <th class="p-4 font-semibold">Classification</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <tr v-for="item in filteredReceiving" :key="'rec-'+item.id" class="hover:bg-gray-50/50 transition text-sm text-gray-700">
+                            <td class="p-4 font-medium">{{ new Date(item.received_at).toLocaleDateString() }}</td>
+                            <td class="p-4">
+                                <span class="font-bold text-gray-900 block">{{ item.awb_number }}</span>
+                                <span v-if="item.po_number && item.po_number !== 'N/A'" class="text-xs text-gray-500">PO: {{ item.po_number }}</span>
+                            </td>
+                            <td class="p-4">
+                                <span class="font-mono font-bold text-gray-900 block">{{ item.part_number }}</span>
+                                <span v-if="item.repair_id" class="text-[10px] bg-amber-50 text-amber-700 px-1.5 py-0.5 rounded border border-amber-200 mt-1 inline-block">Repair: {{ item.repair_id }}</span>
+                            </td>
+                            <td class="p-4 font-mono text-blue-600 font-medium">{{ item.serial_number || 'N/A' }}</td>
+                            <td class="p-4 font-semibold text-gray-600">
+                                <span :class="item.classification === 'FOC' ? 'bg-purple-100 text-purple-800 px-2 py-0.5 rounded text-xs' : ''">
+                                    {{ item.classification ? item.classification.replace('_', ' ') : 'N/A' }}
+                                </span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div v-if="reportType === 'usage'" class="overflow-x-auto rounded-xl border border-gray-100">
+                <table class="w-full text-left whitespace-nowrap print-only-table">
+                    <thead>
+                        <tr class="bg-gray-50/80 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-100">
+                            <th class="p-4 font-semibold">Date Used</th>
+                            <th class="p-4 font-semibold">Repair ID</th>
+                            <th class="p-4 font-semibold">Part Details</th>
+                            <th class="p-4 font-semibold">Source Type</th>
+                            <th class="p-4 font-semibold">Serial Number</th>
+                            <th class="p-4 font-semibold">Technician</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <tr v-for="item in filteredUsage" :key="'use-'+item.id" class="hover:bg-gray-50/50 transition text-sm text-gray-700">
+                            <td class="p-4 font-medium">{{ new Date(item.used_at).toLocaleDateString() }}</td>
+                            <td class="p-4 font-bold text-gray-900">{{ item.repair_id }}</td>
+                            <td class="p-4"><span class="font-mono font-bold text-gray-900 block">{{ item.part_number }}</span><span class="text-gray-500 text-xs mt-0.5 block">{{ item.description }}</span></td>
+                            <td class="p-4">
+                                <span :class="item.is_stock_deduction ? 'bg-blue-100 text-blue-800' : 'bg-gray-100 text-gray-700'" class="px-2.5 py-1 rounded text-xs font-bold">
+                                    {{ item.is_stock_deduction ? 'Inventory Stock' : 'Customer Specific' }}
+                                </span>
+                            </td>
+                            <td class="p-4 font-mono text-blue-600 font-medium">{{ item.serial_number || 'N/A' }}</td>
+                            <td class="p-4 font-semibold text-gray-600">{{ item.technician }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <div v-if="reportType === 'kbb'" class="overflow-x-auto rounded-xl border border-gray-100">
+                <table class="w-full text-left whitespace-nowrap print-only-table">
+                    <thead>
+                        <tr class="bg-gray-50/80 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-100">
+                            <th class="p-4 font-semibold">Date Logged</th>
+                            <th class="p-4 font-semibold">Repair ID</th>
+                            <th class="p-4 font-semibold">Part Number</th>
+                            <th class="p-4 font-semibold">KBB Serial</th>
+                            <th class="p-4 font-semibold">Status</th>
+                            <th class="p-4 font-semibold">Waybill (AWB)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <tr v-for="item in filteredReportKBBs" :key="'rep-kbb-'+item.id" class="hover:bg-gray-50/50 transition text-sm text-gray-700">
+                            <td class="p-4 font-medium">{{ new Date(item.created_at).toLocaleDateString() }}</td>
+                            <td class="p-4 font-bold text-gray-900">{{ item.repair_id }}</td>
+                            <td class="p-4 font-mono font-bold text-gray-900">{{ item.part_number }}</td>
+                            <td class="p-4 font-mono text-amber-700 font-medium">{{ item.kbb_serial || 'N/A' }}</td>
+                            <td class="p-4 font-semibold">
+                                <span :class="item.status === 'SHIPPED' ? 'bg-green-100 text-green-800' : (item.status === 'PENDING' ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-800')" class="px-2 py-1 rounded text-xs">
+                                    {{ item.status }}
+                                </span>
+                            </td>
+                            <td class="p-4 font-mono text-blue-600 font-bold">{{ item.return_awb || item.remark || '---' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div v-if="reportType === 'inout'" class="overflow-x-auto rounded-xl border border-gray-100">
+                <table class="w-full text-left whitespace-nowrap print-only-table">
+                    <thead>
+                        <tr class="bg-gray-50/80 text-gray-500 text-xs uppercase tracking-wider border-b border-gray-100">
+                            <th class="p-4 font-semibold">Part Number</th>
+                            <th class="p-4 font-semibold">Description</th>
+                            <th class="p-4 font-semibold text-center">IN (Received)</th>
+                            <th class="p-4 font-semibold text-center">OUT (Used)</th>
+                            <th class="p-4 font-semibold text-center">Closing Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        <tr v-for="item in inOutReportData" :key="'inout-'+item.part_number" class="hover:bg-gray-50/50 transition text-sm text-gray-700">
+                            <td class="p-4 font-bold text-gray-900">{{ item.part_number }}</td>
+                            <td class="p-4">{{ item.description }}</td>
+                            <td class="p-4 font-bold text-green-600 text-center">{{ item.in_qty === 0 ? '0' : '+' + item.in_qty }}</td>
+                            <td class="p-4 font-bold text-red-600 text-center">{{ item.out_qty === 0 ? '0' : '-' + item.out_qty }}</td>
+                            <td class="p-4 font-bold text-blue-600 text-center">{{ item.closing_balance }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+
+        <!-- Seamless Calculator Tab -->
+        <div v-show="activeTab === 'calculator'" class="w-full h-[calc(100vh-8rem)] rounded-2xl smooth-shadow border border-gray-200 overflow-hidden no-print bg-[#f2f2f7]">
+            <iframe src="/calculator.html" class="w-full h-full border-0"></iframe>
+        </div>
+    </main>
+
+    <!-- Modals -->
+    <div v-if="showReserveModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all">
+            <div class="p-6 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-gray-900">Reserve Part</h3>
+                <button @click="showReserveModal = false" class="text-gray-400 hover:text-gray-600 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-5">
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Selected Part Number</label>
+                    <p class="font-mono font-extrabold text-xl text-slate-900">{{ reserveForm.partNumber }}</p>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Customer Name</label>
+                    <input v-model="reserveForm.customerName" type="text" placeholder="e.g. John Doe" class="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-[#0071e3]">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Device Serial Number</label>
+                    <input v-model="reserveForm.deviceSn" type="text" placeholder="e.g. C02ABCDEF" class="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl text-sm font-mono font-semibold outline-none focus:ring-2 focus:ring-[#0071e3]">
+                </div>
+            </div>
+            <div class="p-6 border-t border-gray-100 bg-gray-50 flex justify-end gap-3">
+                <button @click="showReserveModal = false" class="px-5 py-2.5 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-200 transition">Cancel</button>
+                <button @click="submitReservation" :disabled="!reserveForm.customerName || !reserveForm.deviceSn" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#0071e3] hover:bg-[#005bb5] disabled:opacity-50 transition shadow-sm">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <div v-if="showViewModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl overflow-hidden transform transition-all flex flex-col max-h-[80vh]">
+            <div class="p-6 border-b border-gray-100 bg-gray-50 flex justify-between items-center shrink-0">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-900">Active Reservations</h3>
+                    <p class="text-xs text-gray-500 font-mono mt-0.5">{{ viewModalPart }}</p>
+                </div>
+                <button @click="showViewModal = false" class="text-gray-400 hover:text-gray-600 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="overflow-y-auto p-6">
+                <div v-if="activeReservations.length === 0" class="text-center text-gray-500 font-medium py-8">No active reservations for this part.</div>
+                <div v-else class="space-y-4">
+                    <div v-for="res in activeReservations" :key="res.id" class="border border-gray-200 rounded-xl p-4 flex justify-between items-center bg-white shadow-sm hover:border-[#0071e3]/30 transition">
+                        <div>
+                            <p class="font-bold text-gray-900 text-sm mb-1">{{ res.customer_name }}</p>
+                            <p class="text-xs text-gray-500">Device S/N: <span class="font-mono text-gray-700 font-semibold">{{ res.device_sn }}</span></p>
+                            <p class="text-[10px] text-gray-400 mt-1">Reserved: {{ new Date(res.created_at).toLocaleDateString() }}</p>
+                        </div>
+                        <button @click="clearReservation(res.id)" class="text-xs font-bold text-red-600 hover:text-red-800 bg-red-50 hover:bg-red-100 px-3 py-1.5 rounded-lg border border-red-100 transition">Clear</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div v-if="showManualModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all">
+            <div class="p-6 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-gray-900">Manually Add Stock</h3>
+                <button @click="showManualModal = false" class="text-gray-400 hover:text-gray-600 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Part Number *</label>
+                    <input v-model="manualForm.partNumber" type="text" placeholder="e.g. 661-12345" class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm font-mono font-bold outline-none focus:ring-2 focus:ring-[#0071e3] shadow-sm">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Serial Number (Optional)</label>
+                    <input v-model="manualForm.serialNumber" type="text" placeholder="Leave blank if non-serialized" class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm font-mono font-semibold outline-none focus:ring-2 focus:ring-[#0071e3] shadow-sm">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Classification</label>
+                    <select v-model="manualForm.classification" class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 outline-none focus:ring-2 focus:ring-[#0071e3] shadow-sm">
+                        <option value="CUSTOMER_SPECIFIC">Customer Specific</option>
+                        <option value="REFILLED">Found/Refilled Stock</option>
+                        <option value="NEW_SEED">New Seed Stock</option>
+                        <option value="FOC">FOC (Consumable)</option>
+                        <option value="TOOLS">Tools</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Remark / Reason</label>
+                    <textarea v-model="manualForm.remark" rows="2" placeholder="e.g. Converted customer part..." class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 outline-none focus:ring-2 focus:ring-[#0071e3] shadow-sm resize-none"></textarea>
+                </div>
+            </div>
+            <div class="p-6 border-t border-gray-100 bg-gray-50 flex justify-end gap-3">
+                <button @click="showManualModal = false" class="px-5 py-2.5 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-200 transition">Cancel</button>
+                <button @click="submitManualAdd" :disabled="!manualForm.partNumber" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#0071e3] hover:bg-[#005bb5] disabled:opacity-50 transition shadow-sm">Add to Inventory</button>
+            </div>
+        </div>
+    </div>
+
+    <div v-if="showEditModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/40 backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden transform transition-all">
+            <div class="p-6 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-gray-900">Edit Part Details</h3>
+                <button @click="showEditModal = false" class="text-gray-400 hover:text-gray-600 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Part Number</label>
+                    <p class="font-mono font-extrabold text-xl text-slate-900">{{ editForm.partNumber }}</p>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Model</label>
+                    <input v-model="editForm.model" type="text" placeholder="e.g. iPhone 13 Pro" class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-[#0071e3] shadow-sm">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Category</label>
+                    <input v-model="editForm.category" list="categoryOptions" type="text" placeholder="e.g. Enclosure, Display, Battery" class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold outline-none focus:ring-2 focus:ring-[#0071e3] shadow-sm">
+                    <datalist id="categoryOptions">
+                        <option v-for="cat in uniqueCategories" :key="cat" :value="cat"></option>
+                    </datalist>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-1.5">Description</label>
+                    <textarea v-model="editForm.description" rows="2" placeholder="e.g. Display Assembly" class="w-full p-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 outline-none focus:ring-2 focus:ring-[#0071e3] shadow-sm resize-none"></textarea>
+                </div>
+            </div>
+            <div class="p-6 border-t border-gray-100 bg-gray-50 flex justify-end gap-3">
+                <button @click="showEditModal = false" class="px-5 py-2.5 rounded-xl text-sm font-bold text-gray-600 hover:bg-gray-200 transition">Cancel</button>
+                <button @click="submitEditPart" :disabled="!editForm.model || !editForm.description" class="px-5 py-2.5 rounded-xl text-sm font-bold text-white bg-[#0071e3] hover:bg-[#005bb5] disabled:opacity-50 transition shadow-sm">Save Changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+const { createApp } = Vue;
+createApp({
+    data() {
+        return {
+            showDetails: false,
+            hideFOC: false,
+            activeTab: 'report', stock: [], availableSerials: [], successMsg: '', isSaving: false,
+            searchQuery: '', categoryFilter: '', modelFilter: '', receiveSearch: '', expectedItems: [], searched: false,
+            useSearch: '', useSearchError: '', useForm: { repairId: '', partNumber: '', serialNumber: '', kbbSerial: '', deviceSn: '', technician: '', warrantyStatus: 'OW', isStock: true, usedDate: '' },
+            rawPDFText: '', parsedAwb: '', parsedItems: [], awbList: [], 
+            
+            // Dashboard & Analytics
+            dashboardMode: 'stock', 
+            dashStart: '', dashEnd: '', dashTechFilter: '',
+            selectedStockCategory: null,
+            selectedUsageFamily: null,
+
+            // KBB Returns (RMA)
+            kbbList: [],
+            kbbSearch: '',
+
+            // Reports Tab
+            reportType: 'receiving', 
+            reportStart: '', reportEnd: '', historyList: [], usageList: [],
+            technicianFilter: '', reportPartFilter: '',
+
+            // Modals
+            showReserveModal: false, showViewModal: false, viewModalPart: '',
+            activeReservations: [], reserveForm: { partNumber: '', customerName: '', deviceSn: '' },
+            showManualModal: false, manualForm: { partNumber: '', serialNumber: '', classification: 'CUSTOMER_SPECIFIC', remark: '' },
+            showEditModal: false, editForm: { partNumber: '', model: '', category: '', description: '' },
+            expandedRow: null, expandedSerials: [], newSerialsInput: {} 
+        }
+    },
+    computed: {
+        uniqueCategories() {
+            const categories = this.stock.map(item => item.category || item.product || item.classification).filter(c => c && c !== 'Unknown' && c !== 'N/A');
+            return [...new Set(categories)].sort();
+        },
+        uniqueModels() { return [...new Set(this.stock.map(s => s.model).filter(m => m))].sort(); },
+        uniqueTechnicians() { return [...new Set(this.usageList.map(u => u.technician).filter(t => t))].sort(); },
+        
+        filteredStock() {
+            let result = this.stock.filter(item => {
+                const matchesSearch = !this.searchQuery || (item.part_number && item.part_number.toLowerCase().includes(this.searchQuery.toLowerCase()));
+                const matchesModel = !this.modelFilter || item.model === this.modelFilter;
+                const itemCategory = item.category || item.product;
+                const matchesCategory = !this.categoryFilter || itemCategory === this.categoryFilter;
+                const isFoc = (item.description && item.description.toUpperCase().includes('FOC')) || (item.model && item.model.toUpperCase().includes('FOC'));
+                if (this.hideFOC && isFoc) return false;
+                return matchesSearch && matchesModel && matchesCategory;
+            });
+            return result.sort((a, b) => {
+                const isAFoc = (a.description && a.description.toUpperCase().includes('FOC')) || (a.model && a.model.toUpperCase().includes('FOC'));
+                const isBFoc = (b.description && b.description.toUpperCase().includes('FOC')) || (b.model && b.model.toUpperCase().includes('FOC'));
+                if (isAFoc && !isBFoc) return 1;
+                if (!isAFoc && isBFoc) return -1;
+                return 0;
+            });
+        },
+        filteredReceiving() {
+            return this.historyList.filter(item => {
+                const matchesPart = !this.reportPartFilter || (item.part_number && item.part_number.toLowerCase().includes(this.reportPartFilter.toLowerCase()));
+                if (!matchesPart) return false;
+
+                if (!this.reportStart && !this.reportEnd) return true;
+                const itemDate = new Date(item.received_at).setHours(0,0,0,0);
+                const start = this.reportStart ? new Date(this.reportStart).setHours(0,0,0,0) : -Infinity;
+                const end = this.reportEnd ? new Date(this.reportEnd).setHours(23,59,59,999) : Infinity;
+                return itemDate >= start && itemDate <= end;
+            });
+        },
+        filteredUsage() {
+            return this.usageList.filter(item => {
+                const matchesTech = !this.technicianFilter || item.technician === this.technicianFilter;
+                const matchesPart = !this.reportPartFilter || (item.part_number && item.part_number.toLowerCase().includes(this.reportPartFilter.toLowerCase()));
+                if (!matchesTech || !matchesPart) return false;
+                
+                if (!this.reportStart && !this.reportEnd) return true;
+                const itemDate = new Date(item.used_at).setHours(0,0,0,0);
+                const start = this.reportStart ? new Date(this.reportStart).setHours(0,0,0,0) : -Infinity;
+                const end = this.reportEnd ? new Date(this.reportEnd).setHours(23,59,59,999) : Infinity;
+                return itemDate >= start && itemDate <= end;
+            });
+        },
+        filteredReportKBBs() {
+            return this.kbbList.filter(item => {
+                const matchesPart = !this.reportPartFilter || (item.part_number && item.part_number.toLowerCase().includes(this.reportPartFilter.toLowerCase()));
+                if (!matchesPart) return false;
+
+                if (!this.reportStart && !this.reportEnd) return true;
+                const itemDate = new Date(item.created_at).setHours(0,0,0,0);
+                const start = this.reportStart ? new Date(this.reportStart).setHours(0,0,0,0) : -Infinity;
+                const end = this.reportEnd ? new Date(this.reportEnd).setHours(23,59,59,999) : Infinity;
+                return itemDate >= start && itemDate <= end;
+            });
+        },
+        inOutReportData() {
+            const partsArray = this.stock || [];
+            const receiveArray = this.historyList || [];
+            const usageArray = this.usageList || [];
+
+            const start = this.reportStart ? new Date(this.reportStart).setHours(0,0,0,0) : -Infinity;
+            const end = this.reportEnd ? new Date(this.reportEnd).setHours(23,59,59,999) : Infinity;
+
+            return partsArray.map(part => {
+                let inQty = 0;
+                let outQty = 0;
+                let closingRefills = 0;
+                let closingUsage = 0;
+
+                // 1. Tally Receiving (IN)
+                receiveArray.forEach(r => {
+                    if (r.part_number === part.part_number && r.classification !== 'LEGACY_SEED' && r.classification !== 'FOC') {
+                        const rDate = new Date(r.received_at).getTime();
+                        const qty = Number(r.quantity) || 1;
+                        if (rDate <= end) closingRefills += qty;
+                        if (rDate >= start && rDate <= end) inQty += qty;
+                    }
+                });
+
+                // 2. Tally Usage (OUT)
+                usageArray.forEach(u => {
+                    if (u.part_number === part.part_number && u.is_stock_deduction !== false) {
+                        const uDate = new Date(u.used_at || u.created_at).getTime();
+                        if (uDate <= end) closingUsage += 1;
+                        if (uDate >= start && uDate <= end) outQty += 1;
+                    }
+                });
+
+                // 3. Closing Balance = Original Seed + All Refills up to End Date - All Usage up to End Date
+                const seedQty = Number(part.current_seed_qty || 0);
+                const closingBalance = seedQty + closingRefills - closingUsage;
+
+                return {
+                    part_number: part.part_number,
+                    description: part.description || part.model || '',
+                    in_qty: inQty,
+                    out_qty: outQty,
+                    closing_balance: closingBalance
+                };
+            });
+        },
+        filteredDashUsage() {
+            return this.usageList.filter(item => {
+                const matchesTech = !this.dashTechFilter || item.technician === this.dashTechFilter;
+                if (!matchesTech) return false;
+                if (!this.dashStart && !this.dashEnd) return true;
+                const itemDate = new Date(item.used_at).setHours(0,0,0,0);
+                const start = this.dashStart ? new Date(this.dashStart).setHours(0,0,0,0) : -Infinity;
+                const end = this.dashEnd ? new Date(this.dashEnd).setHours(23,59,59,999) : Infinity;
+                return itemDate >= start && itemDate <= end;
+            });
+        },
+        filteredPendingKBBs() {
+            return this.kbbList.filter(k => {
+                if (k.status !== 'PENDING') return false;
+                if (!this.kbbSearch) return true;
+                const q = this.kbbSearch.toLowerCase();
+                return (k.repair_id && k.repair_id.toLowerCase().includes(q)) || 
+                       (k.part_number && k.part_number.toLowerCase().includes(q)) ||
+                       (k.device_serial && k.device_serial.toLowerCase().includes(q));
+            });
+        },
+        filteredResolvedKBBs() {
+            return this.kbbList.filter(k => {
+                if (k.status === 'PENDING') return false;
+                if (!this.kbbSearch) return true;
+                const q = this.kbbSearch.toLowerCase();
+                return (k.repair_id && k.repair_id.toLowerCase().includes(q)) || 
+                       (k.part_number && k.part_number.toLowerCase().includes(q)) ||
+                       (k.return_awb && k.return_awb.toLowerCase().includes(q));
+            });
+        }
+    },
+    watch: {
+        activeTab(newTab) {
+            if (newTab === 'dashboard') {
+                this.fetchDataForReports().then(() => {
+                    this.$nextTick(() => {
+                        if (this.dashboardMode === 'stock') {
+                            this.renderStockChart();
+                            this.renderStockDrilldown(this.selectedStockCategory);
+                        } else {
+                            this.renderUsageChart();
+                            this.renderUsageDrilldown(this.selectedUsageFamily);
+                            this.renderDailyUsageChart();
+                        }
+                    });
+                });
+            } else if (newTab === 'reports') {
+                this.fetchDataForReports();
+            } else if (newTab === 'returns') {
+                this.fetchKBBs();
+            } else if (newTab === 'report') {
+                this.fetchStock();
+            } else if (newTab === 'awb') {
+                this.fetchAWBs();
+            }
+        },
+        dashboardMode(newMode) {
+            this.$nextTick(() => {
+                if (newMode === 'stock') {
+                    this.renderStockChart();
+                    this.renderStockDrilldown(this.selectedStockCategory);
+                } else {
+                    this.renderUsageChart();
+                    this.renderUsageDrilldown(this.selectedUsageFamily);
+                    this.renderDailyUsageChart();
+                }
+            });
+        },
+        filteredDashUsage() {
+            if (this.activeTab === 'dashboard' && this.dashboardMode === 'usage') {
+                this.$nextTick(() => {
+                    this.renderUsageChart();
+                    this.renderUsageDrilldown(this.selectedUsageFamily);
+                    this.renderDailyUsageChart();
+                });
+            }
+        }
+    },
+    mounted() { 
+        this.fetchStock(); 
+        this.fetchAWBs(); 
+        this.fetchDataForReports();
+    },
+    methods: {
+        printPage() { window.print(); },
+        downloadExcel(data, filename) {
+            const worksheet = XLSX.utils.json_to_sheet(data);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Report Data");
+            XLSX.writeFile(workbook, filename + ".xlsx");
+        },
+        isRefilledPart(repairId) {
+            if (!repairId || repairId === 'N/A') return false;
+            return this.usageList.some(u => u.repair_id === repairId);
+        },
+
+        // --- DASHBOARD CHARTS (Non-Reactive) ---
+        renderStockChart() {
+            if (this.stock.length === 0) return;
+            let categoryCounts = {};
+            this.stock.forEach(item => {
+                const cat = item.category || item.product || 'Unknown';
+                if (item.remaining_stock > 0) categoryCounts[cat] = (categoryCounts[cat] || 0) + item.remaining_stock;
+            });
+
+            const options = {
+                chart: { 
+                    type: 'donut', height: 380, fontFamily: 'Inter, sans-serif',
+                    events: {
+                        dataPointSelection: (event, chartContext, config) => {
+                            if (config.dataPointIndex === undefined || config.dataPointIndex < 0) return;
+                            const clickedCategory = config.w.globals.labels[config.dataPointIndex];
+                            this.selectedStockCategory = clickedCategory;
+                            this.renderStockDrilldown(clickedCategory);
+                        }
+                    }
+                },
+                series: Object.values(categoryCounts),
+                labels: Object.keys(categoryCounts),
+                colors: ['#0071e3', '#30d158', '#ff9f0a', '#ff375f', '#5e5ce6', '#bf5af2', '#1c1c1e', '#8e8e93'],
+                plotOptions: { pie: { donut: { size: '65%' } } },
+                dataLabels: { enabled: false },
+                legend: { position: 'bottom', offsetY: 0, height: 80 },
+                cursor: 'pointer'
+            };
+
+            const container = document.querySelector("#stockMainChart");
+            if (container) {
+                if (this._stockMainChart) this._stockMainChart.destroy();
+                this._stockMainChart = new ApexCharts(container, options);
+                this._stockMainChart.render();
+            }
+        },
+
+        renderStockDrilldown(category = null) {
+            const filtered = this.stock.filter(item => {
+                if (item.remaining_stock <= 0) return false;
+                if (!category) return true;
+                return (item.category || item.product || 'Unknown') === category;
+            });
+            
+            let modelCounts = {};
+            filtered.forEach(item => {
+                const mod = item.model || 'Unknown';
+                modelCounts[mod] = (modelCounts[mod] || 0) + item.remaining_stock;
+            });
+
+            const sortedModels = Object.entries(modelCounts).sort((a, b) => b[1] - a[1]).slice(0, 15);
+
+            const options = {
+                chart: { type: 'bar', height: 380, fontFamily: 'Inter, sans-serif', toolbar: { show: false } },
+                series: [{ name: 'Units in Stock', data: sortedModels.map(m => m[1]) }],
+                xaxis: { categories: sortedModels.map(m => m[0]), labels: { style: { fontSize: '11px' } } },
+                colors: ['#0071e3'],
+                plotOptions: { bar: { borderRadius: 4, horizontal: true } },
+                dataLabels: { enabled: true }
+            };
+
+            const container = document.querySelector("#stockDrillChart");
+            if (container) {
+                if (this._stockDrillChart) this._stockDrillChart.destroy();
+                container.innerHTML = '';
+                this._stockDrillChart = new ApexCharts(container, options);
+                this._stockDrillChart.render();
+            }
+        },
+
+        renderUsageChart() {
+            let familyCounts = { 'iPhone Repairs': 0, 'Mac Repairs': 0, 'iPad Repairs': 0, 'Accessories & Other': 0 };
+            
+            this.filteredDashUsage.forEach(item => {
+                const m = (item.model || '').toLowerCase();
+                if (m.includes('iphone')) familyCounts['iPhone Repairs'] += 1;
+                else if (m.includes('mac')) familyCounts['Mac Repairs'] += 1;
+                else if (m.includes('ipad')) familyCounts['iPad Repairs'] += 1;
+                else familyCounts['Accessories & Other'] += 1;
+            });
+
+            const options = {
+                chart: { 
+                    type: 'donut', height: 380, fontFamily: 'Inter, sans-serif',
+                    events: {
+                        dataPointSelection: (event, chartContext, config) => {
+                            if (config.dataPointIndex === undefined || config.dataPointIndex < 0) return;
+                            const clickedFamily = config.w.globals.labels[config.dataPointIndex];
+                            this.selectedUsageFamily = clickedFamily;
+                            this.renderUsageDrilldown(clickedFamily);
+                        }
+                    }
+                },
+                series: Object.values(familyCounts),
+                labels: Object.keys(familyCounts),
+                colors: ['#30d158', '#0071e3', '#ff9f0a', '#8e8e93'],
+                plotOptions: { pie: { donut: { size: '65%' } } },
+                dataLabels: { enabled: false },
+                legend: { position: 'bottom', offsetY: 0, height: 80 },
+                cursor: 'pointer'
+            };
+
+            const container = document.querySelector("#usageMainChart");
+            if (container) {
+                if (this._usageMainChart) this._usageMainChart.destroy();
+                container.innerHTML = '';
+                if (this.filteredDashUsage.length > 0) {
+                    this._usageMainChart = new ApexCharts(container, options);
+                    this._usageMainChart.render();
+                }
+            }
+        },
+
+        renderUsageDrilldown(family = null) {
+            let modelCounts = {};
+            
+            this.filteredDashUsage.forEach(item => {
+                const m = (item.model || '').toLowerCase();
+                let itemFamily = 'Accessories & Other';
+                if (m.includes('iphone')) itemFamily = 'iPhone Repairs';
+                else if (m.includes('mac')) itemFamily = 'Mac Repairs';
+                else if (m.includes('ipad')) itemFamily = 'iPad Repairs';
+                
+                if (!family || itemFamily === family) {
+                    const mod = item.model || 'Unknown';
+                    modelCounts[mod] = (modelCounts[mod] || 0) + 1;
+                }
+            });
+
+            const sortedModels = Object.entries(modelCounts).sort((a, b) => b[1] - a[1]).slice(0, 15);
+
+            const options = {
+                chart: { type: 'bar', height: 380, fontFamily: 'Inter, sans-serif', toolbar: { show: false } },
+                series: [{ name: 'Parts Used', data: sortedModels.map(m => m[1]) }],
+                xaxis: { categories: sortedModels.map(m => m[0]), labels: { style: { fontSize: '11px' } } },
+                colors: ['#30d158'],
+                plotOptions: { bar: { borderRadius: 4, horizontal: true } },
+                dataLabels: { enabled: true }
+            };
+
+            const container = document.querySelector("#usageDrillChart");
+            if (container) {
+                if (this._usageDrillChart) this._usageDrillChart.destroy();
+                container.innerHTML = '';
+                if (this.filteredDashUsage.length > 0) {
+                    this._usageDrillChart = new ApexCharts(container, options);
+                    this._usageDrillChart.render();
+                }
+            }
+        },
+
+        renderDailyUsageChart() {
+            if (this.filteredDashUsage.length === 0) {
+                if (this._dailyUsageChart) this._dailyUsageChart.destroy();
+                return;
+            }
+
+            let dateCounts = {};
+            this.filteredDashUsage.forEach(item => {
+                const d = new Date(item.used_at || item.created_at);
+                const dateStr = d.toISOString().split('T')[0]; 
+                dateCounts[dateStr] = (dateCounts[dateStr] || 0) + 1;
+            });
+
+            const sortedDates = Object.keys(dateCounts).sort();
+            const counts = sortedDates.map(date => dateCounts[date]);
+
+            const options = {
+                chart: { type: 'area', height: 320, fontFamily: 'Inter, sans-serif', toolbar: { show: false } },
+                series: [{ name: 'Repairs Completed', data: counts }],
+                xaxis: { 
+                    categories: sortedDates,
+                    type: 'datetime',
+                    labels: { format: 'dd MMM', style: { fontSize: '11px', colors: '#6b7280' } }
+                },
+                yaxis: {
+                    labels: { style: { fontSize: '11px', colors: '#6b7280' }, formatter: (val) => Math.round(val) }
+                },
+                colors: ['#0071e3'],
+                fill: {
+                    type: 'gradient',
+                    gradient: { shadeIntensity: 1, opacityFrom: 0.4, opacityTo: 0.05, stops: [0, 100] }
+                },
+                dataLabels: { enabled: false },
+                stroke: { curve: 'smooth', width: 2 },
+                markers: { size: 4, colors: ['#fff'], strokeColors: '#0071e3', strokeWidth: 2, hover: { size: 6 } },
+                grid: { borderColor: '#f3f4f6', strokeDashArray: 4, yaxis: { lines: { show: true } }, xaxis: { lines: { show: false } } },
+                tooltip: { x: { format: 'dd MMM yyyy' } }
+            };
+
+            const container = document.querySelector("#dailyUsageChart");
+            if (container) {
+                if (this._dailyUsageChart) this._dailyUsageChart.destroy();
+                container.innerHTML = '';
+                this._dailyUsageChart = new ApexCharts(container, options);
+                this._dailyUsageChart.render();
+            }
+        },
+
+        // --- KBB RETURNS LOGIC ---
+        async fetchKBBs() {
+            try {
+                const res = await fetch('/api/kbb');
+                const data = await res.json();
+                this.kbbList = data.map(k => ({
+                    ...k,
+                    inputKbbSerial: k.kbb_serial || '' 
+                }));
+            } catch(e) { this.kbbList = []; }
+        },
+        async processKbbReturn(kbb) {
+            if (!kbb.inputAwb) return alert("Return Waybill (AWB) is required!");
+            try {
+                const res = await fetch('/api/kbb/return', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ id: kbb.id, kbbSerial: kbb.inputKbbSerial, returnAwb: kbb.inputAwb.trim() })
+                });
+                if (!res.ok) throw new Error("Database Error");
+                this.fetchKBBs();
+            } catch(err) { alert("Error processing KBB: " + err.message); }
+        },
+        async closeKbbReturn(kbb) {
+            const remark = prompt("Reason for closing without return (e.g. Liquid Damage, Beyond Repair):");
+            if (!remark) return;
+            try {
+                const res = await fetch('/api/kbb/close', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ id: kbb.id, remark: remark.trim() })
+                });
+                if (!res.ok) throw new Error("Database Error");
+                this.fetchKBBs();
+            } catch(err) { alert("Error closing KBB: " + err.message); }
+        },
+
+        exportStock() {
+            const cleanData = this.filteredStock.map(item => ({
+                "Part Number": item.part_number,
+                "Model": item.model,
+                "Description": item.description,
+                "Seed Qty": item.current_seed_qty,
+                "Refilled Qty": item.total_refilled_received,
+                "Used Qty": item.total_used,
+                "Physical In-Stock": item.remaining_stock,
+                "Reserved Qty": item.total_reserved,
+                "Available Qty": item.available_stock
+            }));
+            this.downloadExcel(cleanData, "AASP_Stock_Report");
+        },
+        exportReport() {
+            let dateSuffix = '';
+            if (this.reportStart && this.reportEnd) dateSuffix = `_${this.reportStart}_to_${this.reportEnd}`;
+            else if (this.reportStart) dateSuffix = `_from_${this.reportStart}`;
+            else if (this.reportEnd) dateSuffix = `_until_${this.reportEnd}`;
+            else dateSuffix = `_All_Dates`;
+
+            if (this.reportType === 'receiving') {
+                const cleanData = this.filteredReceiving.map(item => ({
+                    "Date Received": new Date(item.received_at).toLocaleDateString(),
+                    "AWB Number": item.awb_number,
+                    "PO/Remark": item.po_number || 'N/A',
+                    "Repair ID": item.repair_id || 'N/A',
+                    "Part Number": item.part_number,
+                    "Serial Number": item.serial_number || 'N/A',
+                    "Classification": item.classification || 'N/A'
+                }));
+                this.downloadExcel(cleanData, `Receiving_History${dateSuffix}`);
+            } else if (this.reportType === 'usage') {
+                const cleanData = this.filteredUsage.map(item => ({
+                    "Date": new Date(item.used_at).toLocaleDateString(),
+                    "Invoice No": "", 
+                    "Repair ID": item.repair_id,
+                    "Parts Number": item.part_number,
+                    "Product Name": item.description,
+                    "Device's Serial Number": item.device_serial && item.device_serial !== 'UNKNOWN' ? item.device_serial : '',
+                    "KBB Serial Number": item.kbb_serial || '',
+                    "KGB Serial Number": item.serial_number || '',
+                    "Qty": 1,
+                    "Warranty Status": item.warranty_status || '',
+                    "Repair in Progress": item.is_stock_deduction ? 'Stock' : 'No Stock',
+                    "Return To Stock Date": "",
+                    "Technician Name": item.technician,
+                    "WAYBILL": ""
+                }));
+                this.downloadExcel(cleanData, `Usage_History${dateSuffix}`);
+            } else if (this.reportType === 'kbb') {
+                const cleanData = this.filteredReportKBBs.map(item => ({
+                    "Date Logged": new Date(item.created_at).toLocaleDateString(),
+                    "Repair ID": item.repair_id,
+                    "Device S/N": item.device_serial,
+                    "Part Number": item.part_number,
+                    "KBB Serial Number": item.kbb_serial || 'N/A',
+                    "Status": item.status,
+                    "Return Waybill (AWB)": item.return_awb || '',
+                    "Resolution Date": item.resolved_at ? new Date(item.resolved_at).toLocaleDateString() : '',
+                    "Technician": item.technician,
+                    "Remarks": item.remark || ''
+                }));
+                this.downloadExcel(cleanData, `KBB_Returns_History${dateSuffix}`);
+            } else if (this.reportType === 'inout') {
+                const cleanData = this.inOutReportData.map(item => ({
+                    "Part Number": item.part_number,
+                    "Description": item.description,
+                    "Qty IN (Received)": item.in_qty,
+                    "Qty OUT (Used)": item.out_qty,
+                    "Closing Balance": item.closing_balance
+                }));
+                this.downloadExcel(cleanData, `Stock_InOut_Monthly_Balance${dateSuffix}`);
+            }
+        },
+        async fetchDataForReports() { await Promise.all([this.fetchHistory(), this.fetchUsage(), this.fetchKBBs()]); },
+        async fetchStock() { try { const res = await fetch('/api/stock'); this.stock = await res.json(); } catch(e) { this.stock = []; } },
+        async fetchAWBs() { try { const res = await fetch('/api/awb-status'); this.awbList = await res.json(); } catch(e) { this.awbList = []; } },
+        async fetchHistory() { try { const res = await fetch('/api/received-history'); this.historyList = await res.json(); } catch(e) { this.historyList = []; } },
+        async fetchUsage() { try { const res = await fetch('/api/usage-history'); this.usageList = await res.json(); } catch(e) { this.usageList = []; } },
+        async fetchSerials() { try { const res = await fetch(`/api/serials/${this.useForm.partNumber}`); this.availableSerials = await res.json(); } catch(e) { this.availableSerials = []; } },
+        
+        async toggleExpand(item) {
+            if (this.expandedRow === item.part_number) { this.expandedRow = null; return; }
+            this.expandedRow = item.part_number; this.newSerialsInput = {}; 
+            const res = await fetch(`/api/serials/${encodeURIComponent(item.part_number)}`);
+            this.expandedSerials = await res.json();
+        },
+        async saveRowSn(partNumber, index) {
+            const serialNumber = this.newSerialsInput[index]; if (!serialNumber) return;
+            await fetch('/api/add-legacy-sn', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ partNumber, serialNumber: serialNumber.trim() }) });
+            this.newSerialsInput[index] = ''; 
+            const res = await fetch(`/api/serials/${encodeURIComponent(partNumber)}`); this.expandedSerials = await res.json(); this.fetchStock(); 
+        },
+        async editSerialNumber(partNumber, oldSn) {
+            const newSn = prompt("Enter the correct Serial Number:", oldSn);
+            if (!newSn || newSn.trim() === "" || newSn.trim() === oldSn) return;
+
+            try {
+                const res = await fetch('/api/update-serial', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ oldSn, newSn: newSn.trim() })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    throw new Error(data.error || "Update failed");
+                }
+                const snRes = await fetch(`/api/serials/${encodeURIComponent(partNumber)}`);
+                this.expandedSerials = await snRes.json();
+                this.fetchStock();
+                this.fetchDataForReports();
+            } catch (err) {
+                alert("Error updating serial number: " + err.message);
+            }
+        },
+        openReserveModal(partNumber) {
+            this.reserveForm = { partNumber: partNumber, customerName: '', deviceSn: '' };
+            this.showReserveModal = true;
+        },
+        async submitReservation() {
+            await fetch('/api/reserve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(this.reserveForm) });
+            this.showReserveModal = false; this.fetchStock();
+        },
+        async viewReservations(partNumber) {
+            this.viewModalPart = partNumber;
+            const res = await fetch(`/api/reservations/${encodeURIComponent(partNumber)}`);
+            this.activeReservations = await res.json();
+            this.showViewModal = true;
+        },
+        async clearReservation(id) {
+            if(!confirm("Clear this reservation?")) return;
+            await fetch('/api/unreserve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) });
+            const res = await fetch(`/api/reservations/${encodeURIComponent(this.viewModalPart)}`);
+            this.activeReservations = await res.json();
+            if(this.activeReservations.length === 0) this.showViewModal = false;
+            this.fetchStock();
+        },
+        async submitManualAdd() {
+            try {
+                const res = await fetch('/api/manual-add', { 
+                    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(this.manualForm) 
+                });
+                if (!res.ok) {
+                    const errData = await res.json();
+                    throw new Error(errData.error || "Unknown Database Error");
+                }
+                this.successMsg = 'Part manually added to inventory!';
+                this.showManualModal = false;
+                this.manualForm = { partNumber: '', serialNumber: '', classification: 'CUSTOMER_SPECIFIC', remark: '' };
+                this.fetchStock(); this.fetchDataForReports();
+                setTimeout(() => this.successMsg = '', 3000);
+            } catch (err) {
+                alert("Error adding part: " + err.message);
+            }
+        },
+        openEditModal(item) {
+    const currentCat = item.category || item.product || '';
+    this.editForm = { 
+        partNumber: item.part_number, 
+        model: item.model === 'Unknown' ? '' : item.model,
+        category: currentCat === 'Unknown' || currentCat === 'N/A' ? '' : currentCat,
+        description: item.description === 'Manually Added Part' || item.description === 'Auto-added from Bulk Usage' || item.description === 'Auto-added from Packing List' ? '' : item.description 
+    };
+    this.showEditModal = true;
+},
+        async submitEditPart() {
+            try {
+                const res = await fetch('/api/update-part', { 
+                    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(this.editForm) 
+                });
+                if (!res.ok) throw new Error("Database Error");
+                
+                this.successMsg = 'Part details updated successfully!';
+                this.showEditModal = false;
+                this.fetchStock();
+                setTimeout(() => this.successMsg = '', 3000);
+            } catch (err) {
+                alert("Error updating part: " + err.message);
+            }
+        },
+        async findPartToUse() {
+            this.useSearchError = ''; const q = this.useSearch.trim(); if(!q) return;
+            const stockItem = this.stock.find(s => s.part_number.toLowerCase() === q.toLowerCase());
+            if (stockItem) {
+                this.useForm.partNumber = stockItem.part_number;
+                await this.fetchSerials(); this.useForm.serialNumber = ''; 
+            } else {
+                const res = await fetch(`/api/identify-sn/${encodeURIComponent(q)}`);
+                const data = await res.json();
+                if (data.part_number) {
+                    this.useForm.partNumber = data.part_number;
+                    await this.fetchSerials(); this.useForm.serialNumber = q; 
+                } else { this.useSearchError = "Part Number or Serial Number not found in received stock."; }
+            }
+        },
+        resetUseForm() {
+            this.useForm = { repairId: '', partNumber: '', serialNumber: '', kbbSerial: '', deviceSn: '', technician: '', warrantyStatus: 'OW', isStock: true, usedDate: '' };
+            this.useSearch = ''; this.useSearchError = ''; this.availableSerials = [];
+        },
+        uploadAppleExcel(event) {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const workbook = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                this.rawPDFText = XLSX.utils.sheet_to_csv(workbook.Sheets[workbook.SheetNames[0]]);
+                this.parseAppleText(); event.target.value = '';
+            };
+            reader.readAsArrayBuffer(file);
+        },
+        parseAppleText() {
+            this.parsedItems = []; this.parsedAwb = ''; 
+            const text = this.rawPDFText; if (!text) return;
+            
+            const awbMatch = text.match(/HAWB[^\d]*(\d+)/i) || text.match(/AWB[^\d]*(\d+)/i) || text.match(/Tracking[^\d]*(\d+)/i); 
+            if (awbMatch) this.parsedAwb = awbMatch[1];
+            
+            let globalPo = null;
+            const poMatch = text.match(/(Gnext-SSO[^\s,]+|SSO[^\s,]+|FOC[^\s,]+)/i);
+            if (poMatch) globalPo = poMatch[1];
+            
+            const matches = [...text.matchAll(/([A-Z0-9]*(?:661|923|076|077|658)-\d{4,5})/gi)];
+            matches.forEach((match, index) => {
+                const blockText = text.substring(match.index + match[1].length, matches[index + 1] ? matches[index + 1].index : text.length);
+                const snMatch = blockText.match(/S\/N[,\s:]+([A-Z0-9]{8,15})/i);
+                
+                let repairMatch = blockText.match(/(G\d{8,10})/i);
+                
+                let qty = 1;
+                const qtyMatch = blockText.match(/(?:,|\b)(\d+)(?:\.0+)?[,\s]+["']?SI/i);
+                if (qtyMatch) qty = parseInt(qtyMatch[1], 10);
+                
+                let localPo = globalPo;
+                const lineStart = text.lastIndexOf('\n', match.index);
+                const prefix = text.substring(lineStart === -1 ? 0 : lineStart, match.index);
+                const tokens = prefix.split(',').map(t => t.trim()).filter(t => t);
+                
+                // SMART PO DETECTION:
+                const smartPo = tokens.find(t => t.match(/(?:-IW|-OW|-Cons|SSO|FOC)/i));
+                
+                if (smartPo) {
+                    localPo = smartPo;
+                } else if (tokens.length >= 3) {
+                    localPo = tokens[tokens.length - 3];
+                } else if (tokens.length > 0) {
+                    localPo = tokens[0];
+                }
+                
+                let contPo = "";
+                const currentLineRest = blockText.split('\n')[0];
+                const contMatch = currentLineRest.match(/([A-Za-z0-9\-_]+-(?:IW|OW|Cons|SSO)[A-Za-z0-9\-_]*)/i);
+                if (contMatch) contPo = contMatch[1];
+                
+                if (localPo && contPo && localPo !== 'N/A') {
+                    let maxOverlap = 0;
+                    let a = localPo.trim();
+                    let b = contPo.trim();
+                    for (let i = 1; i <= Math.min(a.length, b.length); i++) {
+                        if (a.substring(a.length - i).toLowerCase() === b.substring(0, i).toLowerCase()) {
+                            maxOverlap = i;
+                        }
+                    }
+                    if (maxOverlap > 0) localPo = a + b.substring(maxOverlap); 
+                    else localPo = a + b; 
+                }
+                
+                for (let i = 0; i < qty; i++) {
+                    let finalClass = 'REFILLED';
+                    if (localPo && localPo.toUpperCase().includes('FOC')) {
+                        finalClass = 'FOC';
+                    } else if (localPo && localPo.toUpperCase().includes('SSO')) {
+                        finalClass = 'CUSTOMER_SPECIFIC';
+                    }
+
+                    this.parsedItems.push({ 
+                        awb: this.parsedAwb || 'UNKNOWN_AWB', 
+                        poNumber: localPo || 'N/A', 
+                        partNumber: match[1], 
+                        serialNumber: snMatch ? snMatch[1] : null, 
+                        repairId: repairMatch ? repairMatch[1] : null,
+                        classification: finalClass, 
+                        qty: 1 
+                    });
+                }
+            });
+        },
+        async submitParsedList() {
+            if(this.parsedItems.length > 0) {
+                this.isSaving = true;
+                try {
+                    const res = await fetch('/api/upload-packing-list', { 
+                        method: 'POST', 
+                        headers: {'Content-Type': 'application/json'}, 
+                        body: JSON.stringify({ items: this.parsedItems }) 
+                    });
+                    
+                    this.isSaving = false;
+                    
+                    if (!res.ok) {
+                        const errData = await res.json();
+                        alert("Database Error Details: " + (errData.error || "Unknown Server Error"));
+                        return;
+                    }
+                    
+                    this.successMsg = `Loaded ${this.parsedItems.length} expected parts!`;
+                    this.rawPDFText = ''; this.parsedItems = []; 
+                    this.fetchAWBs(); this.fetchStock(); 
+                    setTimeout(() => this.successMsg = '', 5000);
+                } catch (err) {
+                    this.isSaving = false;
+                    alert("Network Error: " + err.message);
+                }
+            }
+        },
+        async searchExpected() {
+            if(!this.receiveSearch) return;
+            try {
+                const res = await fetch(`/api/expected/${encodeURIComponent(this.receiveSearch.trim())}`);
+                const data = await res.json();
+                
+                if (data.length === 0) {
+                    alert(`❌ SEARCH ERROR: \n\nNo expected shipment found for "${this.receiveSearch.trim()}".\n\nPlease check the barcode, or click 'Manual Add' if it arrived without a packing list.`);
+                    return;
+                }
+                
+                this.expectedItems = data.map(item => ({ ...item, classification: 'REFILLED' }));
+                
+            } catch (e) {
+                alert("❌ NETWORK ERROR: " + e.message);
+            }
+        },
+        async markReceived(item) {
+            try {
+                const res = await fetch('/api/mark-received', { 
+                    method: 'POST', 
+                    headers: {'Content-Type': 'application/json'}, 
+                    body: JSON.stringify({ id: item.id, classification: item.classification, serialNumber: item.serial_number }) 
+                });
+                
+                const data = await res.json();
+                
+                if (!res.ok || data.error) {
+                    alert("❌ RECEIVING ERROR: \n\n" + (data.error || "Unknown error occurred."));
+                    return; 
+                }
+                
+                this.expectedItems = this.expectedItems.filter(i => i.id !== item.id);
+                this.successMsg = `✅ Success! Item received as: ${data.classification}`; 
+                
+                this.fetchStock(); 
+                this.fetchAWBs(); 
+                this.fetchDataForReports();
+                
+                if(this.expectedItems.length === 0) this.receiveSearch = ''; 
+                setTimeout(() => this.successMsg = '', 4000);
+                
+            } catch(e) {
+                alert("❌ NETWORK ERROR: " + e.message);
+            }
+        },
+        async usePart() {
+            const res = await fetch('/api/use', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(this.useForm) });
+            if (!res.ok) return alert("Error Saving Usage");
+            this.successMsg = 'Usage recorded successfully!';
+            this.resetUseForm(); this.fetchStock(); this.fetchDataForReports(); 
+            setTimeout(() => this.successMsg = '', 3000);
+        },
+
+        // CSO SHEET EXCEL PARSER
+        uploadBulkUseExcel(event) {
+            const file = event.target.files[0]; if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const workbook = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                const sheetName = workbook.SheetNames.find(n => n.includes('2026') || n.includes('Sheet1') || n.includes('Oct')) || workbook.SheetNames[0];
+                const firstSheet = workbook.Sheets[sheetName];
+                const data = XLSX.utils.sheet_to_json(firstSheet);
+
+                const items = data.map(row => {
+                    const rId = row['Repair ID'] || row['Repair_ID'] || row['Repair'];
+                    const pNum = row['Parts Number'] || row['Part Number'] || row['Part_Number'] || row['PartNumber'] || row['Part'];
+                    const desc = row['Product Name'] || row['Description'] || '';
+                    const devSn = row["Device's Serial Number"] || row['Device Serial Number'] || row['Device_Serial'] || 'UNKNOWN';
+                    
+                    const kbbSn = row['KBB Serial Number'] || row['KBB S/N'] || row['Defective S/N'] || null;
+                    const dateUsed = row['Date'] || row['Used Date'] || null;
+                    
+                    const tech = row['Technician Name'] || row['Technician ID'] || row['Technician'] || 'TECH';
+                    const warranty = row['Warranty Status'] || row['Warranty'] || row['Coverage'] || null;
+                    
+                    const progressStatus = (row['Repair in Progress'] || '').toString().toUpperCase();
+                    const isStock = progressStatus.includes('STOCK') && !progressStatus.includes('NO STOCK');
+
+                    return {
+                        repairId: rId,
+                        partNumber: pNum,
+                        description: desc,
+                        deviceSn: devSn,
+                        serialNumber: kbbSn,
+                        kbbSerial: kbbSn,    
+                        technician: tech,
+                        warrantyStatus: warranty,
+                        isStock: isStock,
+                        usedDate: dateUsed
+                    };
+                }).filter(item => item.partNumber && item.repairId);
+                
+                if(items.length === 0) return alert("No valid parts found in the Excel file. Please check column headers (Repair ID, Parts Number).");
+                
+                try {
+                    const res = await fetch('/api/bulk-use', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ items }) });
+                    if (!res.ok) {
+                        const errData = await res.json();
+                        throw new Error(errData.error || "Unknown Database Error");
+                    }
+                    const resData = await res.json();
+                    this.successMsg = `Processed sheet: Added ${resData.addedCount} new repairs (skipped ${resData.skippedCount} duplicates)!`;
+                    this.fetchStock(); this.fetchDataForReports(); this.fetchKBBs();
+                } catch (err) {
+                    alert("Bulk Upload Error: " + err.message);
+                }
+                event.target.value = ''; 
+                setTimeout(() => this.successMsg = '', 5000);
+            };
+            reader.readAsArrayBuffer(file);
+            
+        }
+    }
+}).mount('#app')
+</script>
+</body>
+</html>
+<div id="global-incoming-tip" style="display:none;position:fixed;z-index:99999;pointer-events:none;" class="w-64 bg-slate-900 text-white text-xs rounded-xl p-3 shadow-2xl text-left"></div>
+</body>
