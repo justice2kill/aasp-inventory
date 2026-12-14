@@ -50,9 +50,10 @@ fastify.register(require("@fastify/static"), {
 function detectCategory(description) {
   if (!description) return { category: 'Unknown', model: 'Unknown' };
   const desc = description.toUpperCase();
-  
   let category = 'Other';
-  if (desc.includes('DISPLAY') || desc.includes('SCREEN')) category = 'Display';
+  if (desc.includes('TOOL') || desc.includes('FIXTURE') || desc.includes('PRESS PLATE') || desc.includes('BIT') || desc.includes('DRIVER')) category = 'Tool';
+  else if (desc.includes('CONSUMABLE') || desc.includes('ADHESIVE') || desc.includes('TAPE') || desc.includes('SCREW') || desc.includes('WIPES') || desc.includes('GLUE')) category = 'Consumable';
+  else if (desc.includes('DISPLAY') || desc.includes('SCREEN')) category = 'Display';
   else if (desc.includes('BATTERY')) category = 'Battery';
   else if (desc.includes('CAMERA') || desc.includes('CAM')) category = 'Camera';
   else if (desc.includes('MLB') || desc.includes('LOGIC BOARD') || desc.includes('BOARD')) category = 'Logic Board';
