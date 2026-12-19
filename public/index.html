@@ -1748,7 +1748,7 @@ createApp({
             const matches = [...text.matchAll(/([A-Z0-9]*(?:661|923|076|077|658)-\d{4,5})/gi)];
             matches.forEach((match, index) => {
                 const blockText = text.substring(match.index + match[1].length, matches[index + 1] ? matches[index + 1].index : text.length);
-                const snMatch = blockText.match(/S\/N[,\s:]+([A-Z0-9]{8,15})/i);
+                const snMatch = blockText.match(/S\/N[,\s:]+([A-Z0-9]{8,30})\b/i);
                 
                 let repairMatch = blockText.match(/(G\d{8,10})/i);
                 
