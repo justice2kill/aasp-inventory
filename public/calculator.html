@@ -347,7 +347,14 @@ function openTab(evt, tabId) {
   document.getElementById(tabId).classList.add("active");
   evt.currentTarget.classList.add("active");
 }
-
+function isMidOrRearSystem(desc) {
+  const d = (desc || "").toLowerCase().trim();
+  return (
+    d.includes("rear sy") ||
+    d.includes("mid sy") ||
+    /\b(mid|rear)\s+s$/i.test(d)
+  );
+}
 function toggleManagementPanel() {
   const body = document.getElementById("management-body");
   const icon = document.getElementById("panel-toggle-icon");
@@ -472,7 +479,7 @@ function getPartCategory(desc) {
   if (d.includes("enclosure")) return "Enclosure";
   
   // 3. Catch Mid/Rear Systems (Using "syst" to catch Apple's cut-off text!)
-  if (d.includes("rear syst") || d.includes("mid syst")) return "Mid/Rear System";
+  if (isMidOrRearSystem(d)) return "Mid/Rear System";
 
   // 4. Catch Actual Logic Boards (Since Mid Systems are caught above, only true Logic Boards get here)
   if (d.includes("logic board") || d.includes("mlb")) return "Logic Board";
@@ -521,8 +528,8 @@ function autoSelectGNextCategory(modelName, partDesc) {
     } else {
       setByName("Display 14, 15 and 16 series");
     }
-  } else if (d.includes("rear syst") || d.includes("mid syst")) {
-    setByName("All Mid and Rear System");
+  } else if (isMidOrRearSystem(d)) {
+  setByName("All Mid and Rear System");
   } else if (d.includes("enclosure")) {
     setByName("OTHER & Accessories");
   } else if (d.includes("wur") || (d.includes("row") && !d.includes("logic board") && !d.includes("rear syst") && !d.includes("mid syst") && !d.includes("display"))) {

@@ -1753,7 +1753,7 @@ createApp({
                 let repairMatch = blockText.match(/(G\d{8,10})/i);
                 
                 let qty = 1;
-                const qtyMatch = blockText.match(/(?:,|\b)(\d+)(?:\.0+)?[,\s]+["']?SI/i);
+                const qtyMatch = blockText.match(/(?:,|\b)(\d+)(?:\.0+)?[,\s]+["']?[A-Z]{2}\d{4}\b/i);
                 if (qtyMatch) qty = parseInt(qtyMatch[1], 10);
                 
                 let localPo = globalPo;
